@@ -1,0 +1,505 @@
+# Writing App — Product & Design Specification
+
+> Working title: **WritingApp** (generic placeholder; rename later). Document extension placeholder: `.writing`.
+> Platform: native macOS, SwiftUI, latest macOS only. Personal use, distributed outside the App Store.
+> Status: v1 spec, ready for implementation.
+
+---
+
+## 1. Vision
+
+A calm, native Mac writing tool for writers who think in pieces. You write in **blocks**: each block is one thought. You can rearrange the order of thoughts freely, and each thought can be **rewritten in versions**. Every version is kept, so nothing you ever wrote is lost. The finished text (the **final copy**) is composed from the version currently shown in each block, read top to bottom.
+
+The app should feel like a warm sheet of paper, not a database. Structure (blocks, versions, stats) is always available but never loud.
+
+### Principles
+
+1. **Nothing is lost.** Every version of every block is saved permanently. Removing things is soft (parking, trash). The one exception is empty, never-typed-in content (see §5.9).
+2. **What you see is what you ship.** The version shown in each block is the version that goes into the final copy.
+3. **Calm by default.** Light mode only, warm paper tones, quiet chrome. Metadata appears on hover, in the inspector, or in the footer.
+4. **Thoughts are movable.** Reordering, splitting, merging and parking blocks must be fast and fully keyboard-driven.
+5. **Plain text at heart.** Plain text with light Markdown (bold and italics only). Files are readable JSON.
+
+---
+
+## 2. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Document** | One writing piece, stored as one file (a package) in Finder. |
+| **Block** | One unit of thought inside a document. It has an ordered list of versions. A block can be any length and contain multiple paragraphs. |
+| **Version** | One rewrite of a block (v1, v2, v3…). Numbers are never reused. |
+| **Current version** | The version shown in the block right now. It is the one included in the final copy, stats and export. |
+| **Reference version** | An older version shown dimmed *below* the current text inside the same block, for orientation while rewriting. It is read-only. |
+| **Final copy** | The current versions of all *active* blocks (not parked, not trashed), in order. |
+| **Parked block** | A block kept in the document but excluded from the final copy (an "ideas shelf"). |
+| **Trash** | Blocks removed from the document. They can be restored and are kept with all their versions. |
+
+---
+
+## 3. Data model
+
+The model is pure Swift value types (`Codable`, `Sendable`), independent of the UI and fully unit-testable. Every operation that touches time takes an injectable clock.
+
+```swift
+struct WritingDocument: Codable {
+    var schemaVersion: Int              // starts at 1; used for migrations
+    var id: UUID
+    var title: String                   // defaults to file name
+    var blocks: [Block]                 // active blocks, in order (final copy order)
+    var parked: [Block]                 // parked shelf, in order
+    var trash: [TrashedBlock]           // removed blocks, newest first
+    var createdAt: Date
+    var firstEditedAt: Date?            // first content or structural change
+    var lastEditedAt: Date?             // latest content or structural change
+    var activeWritingSeconds: Double    // see §5.10
+    var dailyLog: [DayLog]              // per-day writing time + words added (for later features)
+    var settings: DocumentSettings      // e.g. reference visibility, focus mode, typeface
+}
+
+struct Block: Codable, Identifiable {
+    var id: UUID
+    var versions: [Version]             // ordered by number
+    var currentVersionID: UUID          // version shown and used in the final copy
+    var referenceVersionID: UUID?       // nil = automatic (see §5.3)
+    var showsReference: Bool            // per-block toggle (overridden by global hide)
+    var note: String                    // private margin note, never exported
+    var label: BlockLabel?              // optional colour label
+    var createdAt: Date
+    var origin: BlockOrigin?            // e.g. .splitFrom(blockID), .imported
+}
+
+struct Version: Codable, Identifiable {
+    var id: UUID
+    var number: Int                     // 1, 2, 3… never reused within a block
+    var text: String                    // plain text with light Markdown
+    var basedOnVersionID: UUID?         // which version it was created from (if any)
+    var creation: VersionCreation       // .blank, .duplicate
+    var createdAt: Date
+    var firstEditedAt: Date?            // nil until the first text change
+    var lastEditedAt: Date?
+    var activeWritingSeconds: Double
+}
+
+struct TrashedBlock: Codable {
+    var block: Block
+    var trashedAt: Date
+    var formerIndex: Int                // for restoring to the original position
+    var wasParked: Bool
+}
+
+struct DayLog: Codable { var day: String /* yyyy-MM-dd, local */; var seconds: Double; var wordsAdded: Int }
+
+enum BlockLabel: String, Codable, CaseIterable { case sage, clay, ochre, slate, plum, sand }
+```
+
+Derived values (computed, not stored):
+
+- **Block** first edited is the earliest `firstEditedAt` of its versions. Block last edited is the latest `lastEditedAt`.
+- **Final copy** is `blocks.map { $0.currentVersion.text }`, joined with one blank line between blocks.
+
+### File format
+
+- The document is a **package** (a directory that looks like a file in Finder) with extension `.writing` and an exported `UTType` (e.g. `com.placeholder.writingapp.document`).
+- Contents: `document.json` (pretty-printed, sorted keys, ISO-8601 UTC dates). Leave room for future files (e.g. `assets/`).
+- `schemaVersion` must be checked on load. Unknown newer versions open read-only with a message.
+- Autosave in place (standard `DocumentGroup` behaviour). Saving must never drop versions.
+
+---
+
+## 4. Window & layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│  toolbar (minimal): sidebar toggle · title · read mode · focus · inspector│
+├────────────┬─────────────────────────────────────────────┬───────────────┤
+│  SIDEBAR   │                 CANVAS                       │  INSPECTOR    │
+│  outline   │   ┌─ block ─────────────────────────────┐   │  (collapsible)│
+│            │   │ current text…                        │   │               │
+│  • first   │   │ ┄┄┄┄┄┄┄┄ v1 · reference ┄┄┄┄┄┄┄┄┄┄┄  │   │  Block        │
+│    line…   │   │ dimmed previous version…             │   │   versions    │
+│  • …       │   └─────────────────────────────────────┘   │   timestamps  │
+│            │   ┌─ block ─────────────────────────────┐   │   note, label │
+│  Parked (3)│   │ …                                    │   │               │
+│  Trash (2) │   └─────────────────────────────────────┘   │  Document     │
+│            │   ── Parked ──  (collapsible shelf)         │   stats       │
+├────────────┴─────────────────────────────────────────────┴───────────────┤
+│  footer: 12 blocks · 3 402 words · 19 110 characters · Started 14 Nov ·   │
+│          26 days · 7 h 40 min writing · last edit 2 h ago                 │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Sidebar (outline):** one row per active block showing the first line of its current version (truncated), the label dot if any, and a quiet version badge ("v3") when the block has more than one version. Below are collapsible **Parked** and **Trash** sections. Rows support drag and drop reordering, including dragging between Active and Parked. Clicking a row scrolls to the block and puts the cursor in it.
+- **Canvas:** blocks stacked vertically in a single centred text column (max line length about 66 characters). Blocks are separated by generous spacing, not heavy boxes. The active block gets a very subtle warm tint and a thin left rule. On hover, a drag handle and a small version control fade in at the block's left margin.
+- **Parked shelf:** sits below the active blocks on the canvas, behind a quiet divider labelled "Parked". It is collapsible, and parked blocks are rendered slightly dimmed.
+- **Inspector (collapsible, ⌥⌘I):**
+  - *Block section:* version list with number, created, first edited, last edited, active time, word count, "based on vN", and a marker for the current version. Clicking a version makes it current. Also the block note editor and the label picker.
+  - *Document section:* full statistics (§5.11).
+- **Footer:** one quiet line of statistics. Clicking the character count toggles between with and without spaces.
+
+### Version control on a block
+
+A small, low-contrast control at the block's left margin shows `‹ v2 / 3 ›`. The arrows switch versions, and clicking the number opens a menu with:
+
+- the list of versions
+- New blank version
+- Duplicate as new version
+- Show/hide reference
+- Choose reference version…
+
+---
+
+## 5. Features (v1)
+
+### 5.1 Blocks
+
+- Create a new block: split at the end of a block (§5.5), use the "+" affordance between blocks on hover, or press Return on an empty trailing line.
+- Blocks are free-length and may contain multiple paragraphs (Return inserts a newline inside the block).
+- Any block can be focused by mouse or the block navigation shortcuts.
+
+### 5.2 Versions
+
+- **New blank version** (⌥⌘N): creates `v(n+1)` with empty text, `basedOn` set to the current version, and makes it current. The cursor goes into it. The version it was based on becomes the reference (§5.3).
+- **Duplicate as new version** (⇧⌥⌘N, see §11): same as above, but the text is copied from the current version.
+- **Branching:** both actions work from whatever version is current. You can switch to v1 and create v4 "based on v1". Numbering stays linear, and `basedOn` records the lineage.
+- **Switching versions** (⌥⌘[ and ⌥⌘], or the block control/inspector) makes that version current. That means it is shown, edited, counted and exported. Switching is undoable.
+- Any version can be edited after the fact. Editing updates its `lastEditedAt`.
+- Versions are never deleted. The only exception is the empty-version rule in §5.9.
+- Comparing versions with highlighted changes is **later** (§9).
+
+### 5.3 Reference version
+
+- Shown **inside the block, below the current text**. It is separated by a dashed hairline with a tiny label ("v2 · reference"), set in the same typeface in the reference ink colour (§6). It is read-only but selectable and copyable.
+- Which version is shown: by default, the current version's `basedOn` version, or else the previous number. The user can pin a different one ("Choose reference version…"), which is stored in `referenceVersionID`.
+- Visibility:
+  - per-block toggle (⌥⌘R)
+  - global "Hide all references" (⇧⌥⌘R, View menu), which overrides per-block settings while on
+  - hidden automatically when a block has only one version
+- References are never included in the final copy, stats, search results or export.
+
+### 5.4 Reordering
+
+- Drag and drop on the canvas (via the hover handle) and in the sidebar.
+- Keyboard: move the focused block up or down with ⇧⌥⌘↑ / ⇧⌥⌘↓.
+- Reordering updates the document's `lastEditedAt` but not any version timestamps.
+
+### 5.5 Split & merge
+
+- **Split at cursor** (⌘Return, plus a split button in the block's hover affordances):
+  - Text after the cursor is removed from the current version, which is a normal edit of that version.
+  - The removed text becomes v1 of a **new block inserted directly below** (`origin = .splitFrom`). Its `createdAt`, `firstEditedAt` and `lastEditedAt` are now.
+  - Other versions of the original block are untouched.
+  - Leading and trailing whitespace at the split point is trimmed.
+  - If the cursor is at the very end, this simply creates a new empty block below.
+- **Merge with next block** (⇧⌘J) and **Merge with previous block** (menu only):
+  - The current version text of the lower block is appended to the current version of the upper block, separated by a blank line. This is an edit of the upper block's current version.
+  - The lower block moves to the **Trash** with all its versions, so nothing is lost.
+  - The cursor lands at the join point.
+- Both operations are undoable as a single step.
+
+### 5.6 Parking
+
+- **Park / unpark** (⇧⌘P, block menu, or drag to/from the Parked section).
+- Parked blocks keep all their versions, notes and labels. They are excluded from the final copy, statistics counts, read mode and export.
+- Unparking returns the block to the end of the active blocks, or to the drop position when dragged.
+
+### 5.7 Trash
+
+- **Move to Trash** (⇧⌘⌫ or block menu) removes a block from the active or parked list into the Trash.
+- **Restore** puts it back at its former index (clamped) and in its former list (active or parked).
+- **Empty Trash** is a separate menu command with a confirmation dialog stating that it cannot be undone. Nothing is ever deleted permanently without this explicit step.
+
+### 5.8 Notes & labels
+
+- **Note:** a private plain-text margin note per block, edited in the inspector. Blocks with a note show a tiny note glyph in the left margin. Notes are never exported or counted.
+- **Label:** an optional colour from a fixed muted palette (sage, clay, ochre, slate, plum, sand). It shows as a small dot in the block margin and in the sidebar. Labels have no names in v1.
+
+### 5.9 Empty content rule ("save everything except empty")
+
+- A version that is **empty and has never been edited** (`firstEditedAt == nil`) is discarded automatically when the user switches away from it or the document closes.
+- A block whose only version is empty and never edited is removed when focus leaves it.
+- A version the user typed into and later cleared **is kept**, because it has history.
+
+### 5.10 Time tracking
+
+- Each version stores `createdAt`, `firstEditedAt` and `lastEditedAt`. Only text changes count as edits. Switching, reordering, parking and labels do not touch version timestamps.
+- The document stores `firstEditedAt` and `lastEditedAt` across all content *and* structural changes.
+- **Active writing time:** on each text edit, if the time since the previous edit is ≤ 5 minutes, add that gap to `activeWritingSeconds` of the document, the edited version, and today's `DayLog`. Otherwise a new session starts and nothing is added. The idle threshold is a constant, 300 s.
+- All dates are stored in UTC and displayed in local time. Recent ones are shown relatively ("2 h ago").
+
+### 5.11 Statistics
+
+Counted on the **final copy** (current versions of active blocks only, Markdown markers excluded):
+
+- number of blocks
+- words, counted with a Unicode-aware tokenizer (`NLTokenizer(unit: .word)` or `enumerateSubstrings(.byWords)`) so Czech diacritics and English both count correctly
+- characters with spaces and without spaces
+
+Time:
+
+- **Started:** document `firstEditedAt` (date)
+- **Elapsed:** from `firstEditedAt` until now (e.g. "26 days")
+- **Last edit:** relative time since `lastEditedAt`
+- **Writing time:** `activeWritingSeconds` (e.g. "7 h 40 min")
+
+Secondary (inspector only):
+
+- **Written in total:** words summed across *all* versions of all blocks (active, parked, trashed). This is a measure of effort.
+- Number of versions in the document.
+
+### 5.12 Text & light Markdown
+
+- Plain text editing. Supported Markdown: `**bold**` and `*italic*` (also `_italic_`). Nothing else is interpreted.
+- Live styling while typing: the text renders bold or italic, and the markers stay visible but drawn in the faint ink colour (iA Writer style).
+- ⌘B and ⌘I wrap or unwrap the selection with markers.
+- **Spell check, grammar check, autocorrect, smart quotes, smart dashes and text replacement are all OFF** in v1. The user writes in Czech and English, and the system's guesses get in the way.
+- Paste is always plain text (formatting is stripped).
+
+### 5.13 Read mode
+
+- **Read mode** (⇧⌘E) shows the final copy as one seamless, non-editable text. Block chrome, references and margins are hidden, and Markdown is rendered with markers hidden.
+- It uses the same typography and column as writing mode. A quiet way back, via the same shortcut or Esc.
+- Select All and Copy are available.
+
+### 5.14 Export
+
+- **File ▸ Export ▸ Markdown (.md):** the final copy with markers kept, blocks separated by one blank line.
+- **File ▸ Export ▸ Plain Text (.txt):** the same, with markers stripped.
+- **Edit ▸ Copy Final Copy** (⇧⌥⌘C): copies the Markdown final copy to the clipboard.
+- The export file name defaults to the document title.
+
+### 5.15 Import
+
+- **File ▸ Import…** takes a `.txt` or `.md` file and creates a new document. The text is split into blocks on blank lines (one or more empty lines = block boundary). Each block gets v1 with `origin = .imported`. Timestamps are set to the import time.
+- **Edit ▸ Paste as Blocks** (⇧⌥⌘V): pastes clipboard text split the same way, inserting the new blocks after the focused block.
+
+### 5.16 Focus mode
+
+- **Focus mode** (⇧⌘F) dims every block except the focused one to about 30% opacity. Sidebar and inspector auto-hide (and come back on hover at the edge).
+- **Typewriter scrolling** (View menu, separate toggle) keeps the line with the cursor vertically centred.
+
+### 5.17 Find
+
+- **Find** (⌘F) opens a find bar that searches the current versions of active and parked blocks. Matches are highlighted, and Next/Previous (⌘G / ⇧⌘G) move across blocks, scrolling as needed.
+- Searching inside non-current versions is **later**.
+
+### 5.18 Undo / redo
+
+- One `UndoManager` per document.
+- Typing is coalesced into natural undo groups per block.
+- Structural actions are each one undo step: new version, duplicate version, switch version, split, merge, move, park/unpark, trash/restore, label change.
+
+### 5.19 Navigation between blocks
+
+- **Arrow keys do not cross block boundaries.** At the top or bottom of a block, ↑ and ↓ stop there (standard text behaviour).
+- Move focus to the previous or next block with ⌥⌘↑ / ⌥⌘↓, or by mouse click.
+- The cursor lands at the end of the target block's text. Esc leaves block editing, and the focused block stays selected for block-level shortcuts.
+
+---
+
+## 6. Visual design
+
+**Light mode only.** Force the light (Aqua) appearance app-wide. There is no dark mode.
+
+### Colour tokens
+
+| Token | Value | Use |
+|---|---|---|
+| `paper` | `#FAF6EE` | window/canvas background |
+| `paperRaised` | `#FDFBF6` | popovers, find bar |
+| `paperSunken` | `#F3EDE2` | sidebar, inspector background |
+| `activeBlockTint` | `#F5EFE3` | focused block background |
+| `ink` | `#2A2723` | body text |
+| `inkSecondary` | `#6F675C` | UI labels, footer |
+| `inkFaint` | `#A39A8C` | Markdown markers, reference text, timestamps |
+| `hairline` | `#E8E0D2` | dividers, reference separator |
+| `accent` | `#B0703F` | current-version marker, focus rule, selection accent (muted terracotta) |
+| `selection` | `#EBDCC6` | text selection background |
+| Labels | sage `#8FA382`, clay `#C08A6E`, ochre `#C7A25A`, slate `#7F8C99`, plum `#9A7C92`, sand `#C9B99A` | block labels |
+
+Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet WCAG AA. `inkFaint` is decorative and secondary only.
+
+### Typography
+
+- Body typeface, user-selectable in a View menu or Settings:
+  - **Serif:** New York (default)
+  - **Sans:** SF Pro
+  - **Mono:** SF Mono (typewriter feel)
+- Size adjustable with ⌘+ / ⌘− from 14 to 24 pt (default 18). Line height about 1.5×. Column max width about 66 characters, centred.
+- UI chrome (sidebar, footer, inspector) uses SF Pro at small sizes in `inkSecondary`.
+
+### Chrome & motion
+
+- Minimal toolbar. Keep the newer translucent "glass" system chrome to a minimum, so the sidebar, inspector and toolbar read as warm paper rather than glass.
+- Block controls fade in on hover (about 150 ms). Reordering animates with a gentle spring. Nothing bounces or flashes.
+- No badges, counters or colours competing with the text.
+
+---
+
+## 7. Keyboard shortcuts
+
+| Action | Shortcut |
+|---|---|
+| New document | ⌘N |
+| Previous / next block (move focus) | ⌥⌘↑ / ⌥⌘↓ |
+| Move block up / down | ⇧⌥⌘↑ / ⇧⌥⌘↓ |
+| Split block at cursor (or new block at end) | ⌘Return |
+| Merge with next block | ⇧⌘J |
+| New blank version | ⌥⌘N |
+| Duplicate as new version | ⇧⌥⌘N (was ⌥⌘D, see §11) |
+| Previous / next version | ⌥⌘[ / ⌥⌘] |
+| Toggle reference (block) | ⌥⌘R |
+| Hide all references | ⇧⌥⌘R |
+| Park / unpark block | ⇧⌘P (Page Setup/Print removed, see §11) |
+| Move block to Trash | ⇧⌘⌫ |
+| Bold / italic | ⌘B / ⌘I |
+| Read mode | ⇧⌘E |
+| Focus mode | ⇧⌘F |
+| Toggle sidebar | ⌃⌘S |
+| Toggle inspector | ⌥⌘I |
+| Find / next / previous | ⌘F / ⌘G / ⇧⌘G |
+| Copy final copy | ⇧⌥⌘C |
+| Paste as blocks | ⇧⌥⌘V (replaces system "Paste and Match Style", see §11) |
+| Text size | ⌘+ / ⌘− / ⌘0 |
+
+All actions must also be in the menu bar (Block, Version and View menus) so the shortcuts can be discovered. Check for conflicts with system shortcuts and adjust if needed. Document any changes.
+
+---
+
+## 8. Technical requirements
+
+- **Language/UI:** Swift 6 (strict concurrency), SwiftUI, latest macOS only. No third-party dependencies unless clearly justified.
+- **App structure:** `DocumentGroup` with a `ReferenceFileDocument` (or equivalent) backed by an `@Observable` document model, a custom `UTType`, and a package `FileWrapper`.
+- **Architecture:** three layers:
+  1. **Model:** pure value types plus all operations (split, merge, versioning, parking, stats, active time, export, import) as testable functions.
+  2. **Store:** an observable document object that applies operations, registers undo and marks the document dirty.
+  3. **Views.**
+- **Text editing:** each block needs:
+  - auto-growing height
+  - precise cursor and selection control
+  - live Markdown attribute styling with dimmed markers
+  - disabled spell check, autocorrect and smart substitutions
+  - custom key handling (⌘Return, block navigation)
+  - the reference text rendered below the editable text inside the same block
+
+  Wrap `NSTextView` (TextKit 2) in `NSViewRepresentable` for this. SwiftUI's `TextEditor` may be evaluated in the first spike, but the `NSTextView` wrapper is the expected outcome.
+- **Performance target:** smooth typing and scrolling with 300 blocks / 80 000 words in the final copy and 1 000+ versions in total. Use lazy rendering where possible. Never re-layout all blocks on a single keystroke.
+- **Persistence:** autosave in place. JSON encoding must be deterministic (sorted keys). Old schema versions must load via migrations.
+- **Sandboxing:** App Sandbox on, with user-selected file read/write. No network access, no analytics.
+- **Testing:** unit tests for every model operation:
+  - version creation, branching and switching
+  - the empty-version discard rule
+  - split and merge (including timestamps and trash)
+  - park and trash/restore
+  - word and character counting (Czech and English samples, Markdown markers excluded)
+  - the active-time algorithm (with an injected clock)
+  - import splitting
+  - export output
+  - JSON round-trip
+- **Project setup:** reproducible from the command line (e.g. XcodeGen `project.yml`), buildable and testable with `xcodebuild`.
+
+---
+
+## 9. Out of scope for v1 (later)
+
+- Visual diff between versions
+- Words written today / daily stats view (the data is already collected in `dailyLog`)
+- Word-count goal per document
+- Search inside non-current versions
+- Spell check (with per-block or per-document language)
+- Typographic quotes per language (Czech „…“ vs English "…")
+- Named labels, tags, block status
+- PDF / DOCX / RTF export
+- A library view across documents
+- iCloud sync, iPad/iPhone apps
+- Dark mode (deliberately not planned)
+
+---
+
+## 10. Milestones & acceptance
+
+Each milestone must build, pass its tests, and be runnable before the next starts.
+
+**M0 — Spike & foundation**
+- Project generated, app launches, a new document opens, saves and reloads as a `.writing` package.
+- One auto-growing `NSTextView`-based block editor with dimmed Markdown markers.
+- Spell check and autocorrect are off.
+
+**M1 — Blocks**
+- Create, edit and delete (to Trash) blocks.
+- Reorder by drag and drop and by keyboard.
+- Split and merge with correct rules.
+- Block navigation shortcuts. The sidebar outline works.
+- Undo/redo for all of the above.
+
+**M2 — Versions**
+- New blank and duplicate versions, branching, switching.
+- Reference rendered below the current text with per-block and global toggles.
+- Version control on the block and in the inspector.
+- Empty-version rule. Timestamps per version.
+
+**M3 — Time & statistics**
+- Footer and inspector stats, active writing time with idle threshold, daily log.
+- Correct counting for Czech and English.
+
+**M4 — Final copy**
+- Read mode, Markdown and plain text export, copy final copy, import, paste as blocks.
+
+**M5 — Shelf, metadata & polish**
+- Parking (shelf and sidebar), Trash restore and empty, notes, labels.
+- Focus mode and typewriter scrolling. Find.
+- Full visual design pass against §6. Menus and shortcuts complete.
+
+**Definition of done for v1:**
+
+A writer can start a document and write a dozen blocks. They can rewrite several blocks over multiple versions while seeing the previous one below, split and merge thoughts, reorder them, park a few, and read the final copy in read mode. They can export it to Markdown, quit, reopen, and find every version and timestamp intact. All of this works without touching the mouse, except for drag and drop.
+
+---
+
+## 11. Decisions & deviations (agreed before implementation)
+
+These resolve ambiguities in §1–§10 and take precedence over them.
+
+### Shortcuts
+- **Duplicate as new version is ⇧⌥⌘N**, not ⌥⌘D: ⌥⌘D is the system-wide "Hide/Show Dock" and never reaches the app.
+- **⇧⌥⌘V (Paste as Blocks)** takes over the standard Edit ▸ "Paste and Match Style" shortcut. That item is removed, because paste is always plain text anyway.
+- **⇧⌘P (Park)**: the default File ▸ Page Setup… (⇧⌘P) and Print… (⌘P) items are removed. v1 has no printing.
+- **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing.
+
+### Blocks, split & merge
+- Paragraphs inside a block are separated by a single newline. Return on an empty trailing line removes that empty line and creates a new block below. Pasted text with blank lines stays in the block as is.
+- A **new empty block** (split at end, "+", Return on an empty trailing line) has `firstEditedAt == nil`, so the empty-content rule (§5.9) can remove it. Only a split that carries text sets the new block's timestamps to now.
+- The **last remaining active block** is never removed by the empty-content rule.
+- Split with a selection splits at the selection start. Split at the very start of a block leaves the upper version empty; that counts as an edit, so the version is kept.
+- Merging with an empty side adds no blank-line separator.
+- Split and merge edits update version `lastEditedAt` (and `firstEditedAt` if nil) but add no active writing time and no `wordsAdded`. Only typing counts.
+
+### Versions & references
+- Version numbers are `max(existing) + 1`. A discarded empty, never-edited version therefore frees its number (it never really existed).
+- Creating a new version clears a pinned reference (`referenceVersionID = nil`), so the based-on version becomes the reference. A pinned reference equal to the current version falls back to the automatic rule.
+- Version switching with ⌥⌘[ / ⌥⌘] stops at the first/last version (no wrap-around).
+- The empty-content rule is also applied **on save**: empty never-edited versions and blocks are left out of the written file (current falls back to `basedOn`, else the highest remaining number). This implements "discarded when the document closes" deterministically.
+
+### Time & stats
+- Document `lastEditedAt`/`firstEditedAt` are updated by: text edits, reorder, split, merge, park/unpark, trash/restore, new version, version switch, import/paste as blocks. Not by labels, notes, reference toggles or view settings (these still save).
+- The active-time gap (≤ 300 s) is added to the document, the edited version and today's `DayLog` (local date of the edit).
+- `DayLog.wordsAdded` increases by `max(0, wordsAfter − wordsBefore)` of the edited version per text edit.
+- "Written in total" counts trashed blocks too, so text merged away into the Trash is counted twice. This is intended (it measures effort).
+
+### Markdown
+- `**bold**`, `*italic*`, `_italic_`, `***bold italic***`, following simplified CommonMark flanking rules. Intraword `_` (e.g. `snake_case`) is not emphasis. Unmatched markers are plain text and are counted. Emphasis never crosses a line break.
+
+### Final copy
+- Each block's text is trimmed of leading/trailing whitespace and newlines. Empty blocks are skipped, so there are never double blank lines.
+
+### Settings & title
+- App-wide preferences: typeface, text size, typewriter scrolling. Per document (`DocumentSettings`): hide all references, focus mode.
+- The title always follows the file name; export uses it. The stored `title` field mirrors the file name on save.
+
+### Layout & misc
+- The window uses a custom three-pane layout (sidebar · canvas · inspector) with paper-coloured panes, not `NavigationSplitView`, to avoid glass chrome and to support focus-mode edge-hover.
+- Paste as Blocks with no focused block appends at the end of the active blocks. Find expands the Parked shelf when a match is in a parked block.
+- Identifiers: bundle `com.placeholder.writingapp`, UTType `com.placeholder.writingapp.document`. Ad-hoc signing ("Sign to Run Locally").
+- **Document API:** the app uses SwiftUI's macOS 27 `Document` protocol (an `@Observable` class with a `FileWrapperDocumentReader`/`Writer`) instead of `ReferenceFileDocument`, which is deprecated in the macOS 27 SDK. This is the "or equivalent" allowed by §8.
+- Dates are stored with millisecond precision (`2027-01-15T08:00:00.123Z`); the model normalises all dates to whole milliseconds.
+- Typing undo is owned by the store (text views have `allowsUndo = false`); structural undo uses document snapshots.

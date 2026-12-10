@@ -1,0 +1,97 @@
+name: WritingApp
+options:
+  bundleIdPrefix: com.placeholder
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "27.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+packages:
+  WritingCore:
+    path: Packages/WritingCore
+
+targets:
+  WritingApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: WritingApp
+    dependencies:
+      - package: WritingCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.placeholder.writingapp
+        PRODUCT_NAME: WritingApp
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        CODE_SIGN_ENTITLEMENTS: WritingApp/Resources/WritingApp.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: WritingApp/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: WritingApp/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: WritingApp
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: ""
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Writing Document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSTypeIsPackage: true
+            LSItemContentTypes: [com.placeholder.writingapp.document]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.placeholder.writingapp.document
+            UTTypeDescription: Writing Document
+            UTTypeConformsTo: [com.apple.package, public.composite-content]
+            UTTypeTagSpecification:
+              public.filename-extension: [writing]
+    entitlements:
+      path: WritingApp/Resources/WritingApp.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true
+
+  WritingAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: WritingAppTests
+    dependencies:
+      - target: WritingApp
+      - package: WritingCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.placeholder.writingapp.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/WritingApp.app/Contents/MacOS/WritingApp"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  WritingApp:
+    build:
+      targets:
+        WritingApp: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - WritingAppTests
+        - package: WritingCore/WritingCoreTests
