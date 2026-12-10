@@ -24,7 +24,7 @@ core-test:
 	cd Packages/WritingCore && swift test
 
 run: build
-	-pkill -x WritingApp
+	@pkill -x WritingApp && sleep 1 || true
 	open $(APP)
 
 clean:
