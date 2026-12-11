@@ -42,7 +42,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     private var measuredWidth: CGFloat = -1
 
     private let handle = DragHandleView()
-    private let splitButton = NSButton()
     private var hoverArea: NSTrackingArea?
     private var isHovered = false { didSet { if isHovered != oldValue { updateControls() } } }
 
@@ -73,15 +72,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         handle.blockView = self
         handle.toolTip = "Drag to reorder"
         addSubview(handle)
-
-        splitButton.image = NSImage(systemSymbolName: "scissors", accessibilityDescription: "Split block at cursor")
-        splitButton.isBordered = false
-        splitButton.contentTintColor = Theme.inkFaint
-        splitButton.toolTip = "Split at cursor (⌘↩)"
-        splitButton.target = self
-        splitButton.action = #selector(splitPressed)
-        splitButton.refusesFirstResponder = true
-        addSubview(splitButton)
 
         updateControls(animated: false)
     }
@@ -150,7 +140,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         // Controls align with the first line.
         let lineMid = Self.verticalPadding + style.lineHeight / 2
         handle.frame = NSRect(x: 8, y: lineMid - 10, width: 16, height: 20)
-        splitButton.frame = NSRect(x: 6, y: lineMid + 12, width: 20, height: 20)
     }
 
     /// The tinted block area (everything right of the gutter).
@@ -174,21 +163,14 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private func updateControls(animated: Bool = true) {
         let handleAlpha: CGFloat = isHovered ? 1 : 0
-        let splitAlpha: CGFloat = (isHovered && textView.isEditable) ? 1 : 0
         if animated {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.15
                 handle.animator().alphaValue = handleAlpha
-                splitButton.animator().alphaValue = splitAlpha
             }
         } else {
             handle.alphaValue = handleAlpha
-            splitButton.alphaValue = splitAlpha
         }
-    }
-
-    @objc private func splitPressed() {
-        delegate?.blockRequestsSplit(self, at: nil)
     }
 
     // MARK: Drawing

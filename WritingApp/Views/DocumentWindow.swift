@@ -37,6 +37,9 @@ struct DocumentWindow: View {
                 }
                 .help("Toggle Sidebar (⌃⌘S)")
             }
+            ToolbarItemGroup(placement: .primaryAction) {
+                BlockToolbar(store: store)
+            }
         }
         .focusedSceneValue(\.documentStore, store)
         .onAppear { store.undoManager = undoManager }
@@ -45,6 +48,41 @@ struct DocumentWindow: View {
 
     private func toggleSidebar() {
         withAnimation(.easeInOut(duration: 0.2)) { store.showsSidebar.toggle() }
+    }
+}
+
+/// Block actions in the window toolbar (SPEC §11). Each mirrors a Block menu item;
+/// toolbar buttons don't take focus, so the cursor position in the block is kept.
+private struct BlockToolbar: View {
+    let store: DocumentStore
+
+    private var canEdit: Bool { !store.isReadOnly }
+    private var hasFocus: Bool { canEdit && store.focusedBlockID != nil }
+
+    var body: some View {
+        Button { store.insertBlockBelowFocused() } label: {
+            Label("New Block", systemImage: "plus.rectangle")
+        }
+        .help("New Block Below")
+        .disabled(!canEdit)
+
+        Button { store.splitFocusedBlock() } label: {
+            Label("Split", systemImage: "scissors")
+        }
+        .help("Split Block at Cursor (⌘↩)")
+        .disabled(!hasFocus)
+
+        Button { store.mergeFocusedWithNext() } label: {
+            Label("Merge", systemImage: "arrow.down.and.line.horizontal.and.arrow.up")
+        }
+        .help("Merge with Next Block (⇧⌘J)")
+        .disabled(!hasFocus || !store.canMergeWithNext)
+
+        Button { store.trashFocusedBlock() } label: {
+            Label("Move to Trash", systemImage: "trash")
+        }
+        .help("Move Block to Trash (⇧⌘⌫)")
+        .disabled(!hasFocus)
     }
 }
 

@@ -185,7 +185,7 @@ A small, low-contrast control at the block's left margin shows `‹ v2 / 3 ›`.
 
 ### 5.5 Split & merge
 
-- **Split at cursor** (⌘Return, plus a split button in the block's hover affordances):
+- **Split at cursor** (⌘Return, plus a Split button in the window toolbar; see §11):
   - Text after the cursor is removed from the current version, which is a normal edit of that version.
   - The removed text becomes v1 of a **new block inserted directly below** (`origin = .splitFrom`). Its `createdAt`, `firstEditedAt` and `lastEditedAt` are now.
   - Other versions of the original block are untouched.
@@ -511,3 +511,4 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Block backgrounds** (user request, replaces the tint + left rule): every block has a warm background (`blockFill` `#F3EDE2`); the block holding the cursor is white (`activeBlockFill`) with a 1 pt light outline (`activeBlockStroke` `#E2D8C7`) all around; a selected block without a cursor (after Esc) is white with a faint accent outline. No left rule.
 - **Default typeface is Sans (SF Pro, the regular macOS system font)** instead of Serif (user request). Serif and Mono remain selectable.
 - **Body text size and weight** (user request: too big, too heavy): default size 15 pt (was 18), range 12–24 pt (was 14–24); body weight Light, `**bold**` rendered Semibold.
+- **Block toolbar** (user request): the split button moved out of the block's hover controls into the window toolbar, which holds New Block, Split, Merge (with next) and Move to Trash, acting on the focused block. On hover the block shows only the drag handle.

@@ -39,7 +39,7 @@ Three layers; dependencies only point downwards.
    - Structural actions go through `perform(_:)`: snapshot of the whole `WritingDocument` + focus → one undo step. Typing undo restores a single version's text.
    - `Canvas/` AppKit: `CanvasScrollView` → `CanvasDocumentView` (flipped, manual vertical layout in a centred ~66-char column) → one `BlockView` per block → `BlockTextView` (TextKit 2 `NSTextView`). `MarkdownStyler` restyles a block's storage in `willProcessEditing`. Only the edited block is re-measured; others are just repositioned.
    - `CanvasRepresentable` bridges to SwiftUI; `updateNSView` diffs the model into views (`sync`).
-   - Block hover controls live in `BlockView`'s left gutter (drag handle, split button); the "+" between blocks and the drop indicator are owned by `CanvasDocumentView`. Reorders animate; inserts/removals snap.
+   - The only block hover control is the drag handle in `BlockView`'s left gutter; block actions (new, split, merge, trash) are in the window toolbar (`BlockToolbar` in `DocumentWindow`); the "+" between blocks and the drop indicator are owned by `CanvasDocumentView`. Reorders animate; inserts/removals snap.
    - `Views/` SwiftUI chrome: `DocumentWindow` (custom sidebar · canvas layout), `SidebarView` (outline, Parked, Trash; `onMove` reorder). `App/Commands.swift` = menus, using `@FocusedValue(\.documentStore)`.
    - `Design/` `Theme` colour tokens (§6), `Typography` (`Preferences` = app-wide typeface/size/typewriter; `TextStyle`).
 
