@@ -2,8 +2,8 @@ import SwiftUI
 import WritingCore
 
 /// The inspector (SPEC §4, ⌥⌘I). Block section: the focused block's versions
-/// with timestamps and reference settings. (Note, label and document
-/// statistics arrive in M3/M5.)
+/// with timestamps and reference settings (note and label arrive in M5).
+/// Document section: full statistics (SPEC §5.11).
 struct InspectorView: View {
     let store: DocumentStore
 
@@ -20,6 +20,12 @@ struct InspectorView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Color.inkFaint)
                 }
+
+                Divider().padding(.vertical, 6)
+                Text("Document")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.inkSecondary)
+                DocumentStatsSection(store: store)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -173,5 +179,38 @@ struct ReferencePicker: View {
         var automatic = block
         automatic.referenceVersionID = nil
         return automatic.referenceVersion.map { "Automatic (v\($0.number))" } ?? "Automatic"
+    }
+}
+
+/// Full document statistics (SPEC §5.11), including the secondary ones.
+private struct DocumentStatsSection: View {
+    let store: DocumentStore
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let s = store.statistics
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
+                row("Blocks", s.blocks.formatted())
+                row("Words", s.finalCopy.words.formatted())
+                row("Characters", s.finalCopy.characters.formatted())
+                row("Without spaces", s.finalCopy.charactersWithoutSpaces.formatted())
+                row("Started", s.started.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—")
+                row("Elapsed", FooterText.elapsed(s, now: context.date) ?? "—")
+                row("Last edit", s.lastEdit.map { Formatters.relative($0, now: context.date) } ?? "—")
+                row("Writing time", Formatters.duration(s.writingSeconds))
+                Divider().gridCellUnsizedAxes(.horizontal)
+                row("Written in total", FooterText.plural(s.writtenInTotal, "word", "words"))
+                    .help("Words across all versions of all blocks, including parked and trashed ones.")
+                row("Versions", s.versionCount.formatted())
+            }
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(Color.inkFaint)
+            Text(value).foregroundStyle(Color.inkSecondary).monospacedDigit()
+        }
+        .font(.system(size: 12))
     }
 }

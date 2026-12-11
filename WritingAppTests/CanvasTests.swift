@@ -68,6 +68,7 @@ struct CanvasTests {
         let clock = ContinuousClock()
         var scroll: CanvasScrollView!
         let open = clock.measure { scroll = TestSupport.canvas(for: store) }
+        let firstStats = clock.measure { _ = store.statistics }                 // cold cache
 
         let block = scroll.canvas.blockViews[150]
         let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -80,10 +81,11 @@ struct CanvasTests {
             samples.append(clock.measure {
                 block.textView.insertText("x", replacementRange: block.textView.selectedRange())
                 TestSupport.sync(scroll, store)                       // what SwiftUI's update does after each change
+                _ = store.statistics                                   // footer + inspector
             })
         }
         let keystroke = samples.sorted()[samples.count / 2]
-        print("PERF open 300 blocks: \(open), median keystroke incl. sync: \(keystroke)")
+        print("PERF open 300 blocks: \(open), first statistics: \(firstStats), median keystroke incl. sync + stats: \(keystroke)")
         #expect(open < .seconds(5))
         #expect(keystroke < .milliseconds(16))
     }

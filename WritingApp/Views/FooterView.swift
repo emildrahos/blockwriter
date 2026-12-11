@@ -1,0 +1,74 @@
+import SwiftUI
+import WritingCore
+
+/// One quiet line of statistics (SPEC §4, §5.11). Clicking the character count
+/// toggles between with and without spaces.
+struct FooterView: View {
+    let store: DocumentStore
+    @AppStorage("footerCharactersWithoutSpaces") private var withoutSpaces = false
+
+    var body: some View {
+        // Relative values ("2 min ago", elapsed days) refresh every minute.
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let stats = store.statistics
+            HStack(spacing: 0) {
+                Text(FooterText.counts(stats))
+                Text(" · ")
+                Button {
+                    withoutSpaces.toggle()
+                } label: {
+                    Text(FooterText.characters(stats, withoutSpaces: withoutSpaces))
+                }
+                .buttonStyle(.plain)
+                .help(withoutSpaces ? "Characters without spaces (click for with spaces)"
+                                    : "Characters with spaces (click for without spaces)")
+                ForEach(FooterText.time(stats, now: context.date), id: \.self) { part in
+                    Text(" · ")
+                    Text(part)
+                }
+                Spacer(minLength: 0)
+            }
+            .lineLimit(1)
+            .truncationMode(.tail)
+        }
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(Color.inkSecondary)
+        .padding(.horizontal, 14)
+        .frame(height: 26)
+        .frame(maxWidth: .infinity)
+        .background(Color.paper)
+        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
+    }
+}
+
+/// Footer and inspector wording, kept in one place.
+@MainActor
+enum FooterText {
+    static func plural(_ n: Int, _ one: String, _ many: String) -> String {
+        "\(n.formatted()) \(n == 1 ? one : many)"
+    }
+
+    static func counts(_ s: DocumentStatistics) -> String {
+        "\(plural(s.blocks, "block", "blocks")) · \(plural(s.finalCopy.words, "word", "words"))"
+    }
+
+    static func characters(_ s: DocumentStatistics, withoutSpaces: Bool) -> String {
+        withoutSpaces
+            ? plural(s.finalCopy.charactersWithoutSpaces, "character", "characters") + " without spaces"
+            : plural(s.finalCopy.characters, "character", "characters")
+    }
+
+    static func elapsed(_ s: DocumentStatistics, now: Date) -> String? {
+        s.elapsedDays(now: now).map { $0 == 0 ? "first day" : plural($0, "day", "days") }
+    }
+
+    /// "Started 14 Nov", "26 days", "7 h 40 min writing", "last edit 2 h ago".
+    static func time(_ s: DocumentStatistics, now: Date) -> [String] {
+        guard let started = s.started else { return [] }
+        var parts = ["Started \(started.formatted(.dateTime.day().month(.abbreviated)))"]
+        if let elapsed = elapsed(s, now: now) { parts.append(elapsed) }
+        if s.writingSeconds >= 60 { parts.append("\(Formatters.duration(s.writingSeconds)) writing") }
+        if let last = s.lastEdit { parts.append("last edit \(Formatters.relative(last, now: now))") }
+        return parts
+    }
+}

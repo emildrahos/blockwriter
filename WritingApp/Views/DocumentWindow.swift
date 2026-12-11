@@ -31,6 +31,7 @@ struct DocumentWindow: View {
                         .transition(.move(edge: .trailing))
                 }
             }
+            FooterView(store: store)
         }
         .background(Color.paper)
         .frame(minWidth: 620, minHeight: 420)

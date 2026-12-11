@@ -525,3 +525,11 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Toolbar** additionally has a Versions menu (new blank, duplicate, previous, next) and an Inspector toggle. The inspector is hidden by default in each new window.
 - The sidebar badge shows the **current** version number (`v3`) when a block has more than one version.
 - The inspector's per-version "writing time" shows "—" until active time is tracked in M3.
+
+### Time & statistics (M3)
+- **"Previous edit" for active time** is the document's `lastEditedAt` (any content or structural change). Reorganising between bursts of typing therefore counts once typing resumes within 5 minutes; split/merge/move themselves add no time. The very first edit adds nothing.
+- An edit after an idle gap adds no seconds but still adds its `wordsAdded` to that day's `DayLog`. Days are local calendar days (`yyyy-MM-dd`) of the edit time.
+- **Characters** are grapheme clusters (a decomposed "č" counts once). Line breaks are not counted; "with spaces" counts spaces and tabs; "without spaces" excludes all whitespace. Each final-copy block is trimmed first.
+- **Elapsed** counts calendar days since the first edit ("first day", "1 day", "26 days").
+- The footer shows only counts until the document's first edit; "writing" time appears from one minute. The with/without spaces choice is remembered app-wide.
+- Statistics are cached per version text in the store, so a keystroke recounts only the edited version.

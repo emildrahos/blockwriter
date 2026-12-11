@@ -263,6 +263,26 @@ final class DocumentStore: Document {
         perform("Move Block") { $0.moveBlock(blockID: blockID, toOffset: offset, clock: clock) ? true : nil }
     }
 
+    // MARK: - Statistics (SPEC §5.11)
+
+    /// Counts per version, reused while its text is unchanged, so a keystroke only
+    /// recounts the edited version.
+    @ObservationIgnored private var countsCache: [UUID: (text: String, counts: TextCounts)] = [:]
+
+    var statistics: DocumentStatistics {
+        let stats = DocumentStatistics(document) { [self] version in
+            if let hit = countsCache[version.id], hit.text == version.text { return hit.counts }
+            let counts = TextStats.counts(version.text)
+            countsCache[version.id] = (version.text, counts)
+            return counts
+        }
+        if countsCache.count > 2 * stats.versionCount + 64 {
+            let live = Set(document.allVersions.map(\.id))
+            countsCache = countsCache.filter { live.contains($0.key) }
+        }
+        return stats
+    }
+
     // MARK: - Versions & references (SPEC §5.2, §5.3)
 
     var focusedBlock: Block? { focusedBlockID.flatMap { document.block(id: $0) } }
