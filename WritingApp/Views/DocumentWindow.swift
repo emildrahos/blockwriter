@@ -18,11 +18,11 @@ struct DocumentWindow: View {
             }
             HStack(spacing: 0) {
                 if store.showsSidebar {
+                    // The hairline belongs to the panel, so it slides with it (no stray line mid-animation).
                     SidebarView(store: store)
                         .frame(width: Self.sidebarWidth)
+                        .overlay(alignment: .trailing) { PanelEdge() }
                         .transition(.move(edge: .leading))
-                    Rectangle().fill(Color.hairline).frame(width: 1)
-                        .ignoresSafeArea(edges: .top)   // panels run up under the toolbar
                 }
                 ZStack {
                     // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
@@ -34,10 +34,9 @@ struct DocumentWindow: View {
                     }
                 }
                 if store.showsInspector {
-                    Rectangle().fill(Color.hairline).frame(width: 1)
-                        .ignoresSafeArea(edges: .top)   // panels run up under the toolbar
                     InspectorView(store: store)
                         .frame(width: Self.inspectorWidth)
+                        .overlay(alignment: .leading) { PanelEdge() }
                         .transition(.move(edge: .trailing))
                 }
             }
@@ -147,6 +146,14 @@ private struct VersionToolbarMenu: View {
         }
         .help("Versions")
         .disabled(block == nil)
+    }
+}
+
+/// The 1 pt divider on a side panel's inner edge, running up under the toolbar.
+private struct PanelEdge: View {
+    var body: some View {
+        Rectangle().fill(Color.hairline).frame(width: 1)
+            .ignoresSafeArea(edges: .top)
     }
 }
 
