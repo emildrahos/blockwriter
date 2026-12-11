@@ -6,7 +6,7 @@ import WritingCore
 @Suite("Block editor")
 @MainActor
 struct BlockEditorTests {
-    let style = TextStyle(typeface: .serif, size: 18)
+    let style = TextStyle(typeface: .sans, size: 18)
 
     func makeCanvas(_ texts: [String], width: CGFloat = 900) -> CanvasScrollView {
         let clock = ManualClock()

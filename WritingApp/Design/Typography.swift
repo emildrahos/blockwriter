@@ -54,7 +54,7 @@ final class Preferences {
 
     private init() {
         let defaults = UserDefaults.standard
-        typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .serif
+        typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .sans
         let size = defaults.double(forKey: "textSize")
         textSize = size == 0 ? Self.defaultTextSize : min(max(CGFloat(size), Self.minTextSize), Self.maxTextSize)
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")

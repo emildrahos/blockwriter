@@ -322,8 +322,8 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 ### Typography
 
 - Body typeface, user-selectable in a View menu or Settings:
-  - **Serif:** New York (default)
-  - **Sans:** SF Pro
+  - **Serif:** New York
+  - **Sans:** SF Pro (default; see §11)
   - **Mono:** SF Mono (typewriter feel)
 - Size adjustable with ⌘+ / ⌘− from 14 to 24 pt (default 18). Line height about 1.5×. Column max width about 66 characters, centred.
 - UI chrome (sidebar, footer, inspector) uses SF Pro at small sizes in `inkSecondary`.
@@ -507,3 +507,4 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - Dates are stored with millisecond precision (`2027-01-15T08:00:00.123Z`); the model normalises all dates to whole milliseconds.
 - Typing undo is owned by the store (text views have `allowsUndo = false`); structural undo uses document snapshots.
 - **No left rule on the active block** (user request): the active block shows only the warm tint; a selected (not editing) block additionally gets a faint accent outline.
+- **Default typeface is Sans (SF Pro, the regular macOS system font)** instead of Serif (user request). Serif and Mono remain selectable.
