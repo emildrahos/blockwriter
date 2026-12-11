@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import SwiftUI
@@ -47,6 +48,8 @@ final class DocumentStore: Document {
     private(set) var focusRequest: FocusRequest?
     var showsSidebar = true
     var showsInspector = false
+    /// Read mode (SPEC §5.13): the final copy as one seamless, non-editable text.
+    private(set) var isReadMode = false
 
     /// Last known selection in the focused block (UTF-16). Updated by the editor on every
     /// selection change, so it is not observed.
@@ -67,10 +70,16 @@ final class DocumentStore: Document {
         var endsWithNewline: Bool
     }
 
-    init(configuration: URLDocumentConfiguration? = nil, clock: any WallClock = SystemClock()) {
+    init(configuration: URLDocumentConfiguration? = nil, clock: any WallClock = SystemClock(),
+         document: WritingDocument? = nil) {
         self.clock = clock
         self.fileConfiguration = configuration
-        self.document = WritingDocument.new(clock: clock)
+        self.document = document ?? WritingDocument.new(clock: clock)
+    }
+
+    /// The document's title: its file name, or "Untitled" before the first save (SPEC §11).
+    var title: String {
+        fileConfiguration?.fileURL?.deletingPathExtension().lastPathComponent ?? "Untitled"
     }
 
     // MARK: - Reading & writing (SwiftUI Document, macOS 27)
@@ -261,6 +270,43 @@ final class DocumentStore: Document {
     func moveBlock(_ blockID: UUID, toOffset offset: Int) {
         let clock = clock
         perform("Move Block") { $0.moveBlock(blockID: blockID, toOffset: offset, clock: clock) ? true : nil }
+    }
+
+    // MARK: - Final copy: read mode, copy, paste as blocks (SPEC §5.13–5.15)
+
+    /// Toggles read mode (⇧⌘E). Leaving it puts the focus back where it was.
+    func toggleReadMode() {
+        isReadMode.toggle()
+        if !isReadMode, let id = focusedBlockID, document.location(of: id) != nil {
+            requestFocus(FocusTarget(blockID: id, selection: isEditing ? selection : nil, editing: isEditing), reveal: false)
+        }
+    }
+
+    func exitReadMode() {
+        if isReadMode { toggleReadMode() }
+    }
+
+    /// Edit ▸ Copy Final Copy (⇧⌥⌘C): the Markdown final copy.
+    func copyFinalCopy(to pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        pasteboard.setString(document.finalCopyMarkdown, forType: .string)
+    }
+
+    /// Edit ▸ Paste as Blocks (⇧⌥⌘V): clipboard text split on blank lines, inserted after
+    /// the focused block (or at the end). One undo step; the cursor goes to the last new block.
+    func pasteAsBlocks(from pasteboard: NSPasteboard = .general) {
+        guard let text = pasteboard.string(forType: .string) else { return }
+        pasteAsBlocks(text)
+    }
+
+    func pasteAsBlocks(_ text: String) {
+        let after = focusedBlockID
+        let clock = clock
+        guard let ids = perform("Paste as Blocks", { doc -> [UUID]? in
+            let ids = doc.insertBlocks(fromText: text, after: after, clock: clock)
+            return ids.isEmpty ? nil : ids
+        }), let last = ids.last else { return }
+        requestFocus(FocusTarget(blockID: last, selection: nil))
     }
 
     // MARK: - Statistics (SPEC §5.11)

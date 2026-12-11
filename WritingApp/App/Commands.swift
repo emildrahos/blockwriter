@@ -1,14 +1,58 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
+import WritingCore
 
 /// Menu bar commands (SPEC §7). Every action lives in a menu so its shortcut is discoverable.
 struct WritingCommands: Commands {
     @FocusedValue(\.documentStore) private var store
+    @Environment(\.newDocument) private var newDocument
 
     var body: some Commands {
         // No printing in v1; frees ⇧⌘P for Park (SPEC §11).
         CommandGroup(replacing: .printItem) {}
 
+        // File ▸ Import… / Export ▸ (SPEC §5.14, §5.15).
+        CommandGroup(replacing: .importExport) {
+            Button("Import…") {
+                FileTransfer.importText { document in
+                    PendingImport.set(document)
+                    newDocument(contentType: .writingDocument)
+                }
+            }
+            Menu("Export") {
+                Button("Markdown (.md)…") { if let store { FileTransfer.export(store, as: .markdown) } }
+                Button("Plain Text (.txt)…") { if let store { FileTransfer.export(store, as: .plainText) } }
+            }
+            .disabled(store == nil)
+        }
+
+        // Edit: standard pasteboard items, with Paste as Blocks taking the place (and
+        // shortcut) of "Paste and Match Style" (SPEC §11), plus Copy Final Copy.
+        CommandGroup(replacing: .pasteboard) {
+            Button("Cut") { NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil) }
+                .keyboardShortcut("x")
+            Button("Copy") { NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil) }
+                .keyboardShortcut("c")
+            Button("Paste") { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
+                .keyboardShortcut("v")
+            Button("Paste as Blocks") { store?.pasteAsBlocks() }
+                .keyboardShortcut("v", modifiers: [.shift, .option, .command])
+                .disabled(!canEdit)
+            Button("Delete") { NSApp.sendAction(#selector(NSText.delete(_:)), to: nil, from: nil) }
+            Button("Select All") { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
+                .keyboardShortcut("a")
+            Divider()
+            Button("Copy Final Copy") { store?.copyFinalCopy() }
+                .keyboardShortcut("c", modifiers: [.shift, .option, .command])
+                .disabled(store == nil)
+        }
+
         CommandGroup(replacing: .sidebar) {
+            Button(store?.isReadMode == true ? "Exit Read Mode" : "Read Mode") { store?.toggleReadMode() }
+                .keyboardShortcut("e", modifiers: [.shift, .command])
+                .disabled(store == nil)
+            Divider()
             Button(store?.showsSidebar == false ? "Show Sidebar" : "Hide Sidebar") {
                 withAnimation(.easeInOut(duration: 0.2)) { store?.showsSidebar.toggle() }
             }
@@ -101,6 +145,6 @@ struct WritingCommands: Commands {
         canEditFocused && store?.focusedBlock?.currentVersion.isPristineEmpty == false
     }
 
-    private var canEdit: Bool { store.map { !$0.isReadOnly } ?? false }
+    private var canEdit: Bool { store.map { !$0.isReadOnly && !$0.isReadMode } ?? false }
     private var canEditFocused: Bool { canEdit && store?.focusedBlockID != nil }
 }

@@ -29,7 +29,7 @@ Three layers; dependencies only point downwards.
 
 1. **Model — `Packages/WritingCore`** (local SwiftPM package, no AppKit/SwiftUI).
    - `Model/` value types from SPEC §3 (`WritingDocument`, `Block`, `Version`, …), all `Codable, Sendable, Equatable`.
-   - `Operations/` every document operation as a `mutating func` on `WritingDocument` (text edits, later split/merge/versions/parking/trash/…).
+   - `Operations/` every document operation as a `mutating func` on `WritingDocument` (text edits, split/merge, versions, import/paste/export; later parking/trash restore).
    - `Text/` `MarkdownScanner` (emphasis spans as UTF-16 `NSRange`s, `stripMarkers`), `TextStats` (word/character counts), `Statistics.swift` (final copy, `DocumentStatistics` with a pluggable per-version counter).
    - Active time & daily log are applied inside `setCurrentText` (`ActiveTime.idleThreshold` = 300 s; pass `timeZone:` in tests).
    - `IO/` `DocumentCoding` (deterministic JSON, ms-exact ISO-8601 UTC dates, schema check + `Migrations`), `DocumentPackage` (`.writing` directory wrapper with `document.json`).
@@ -42,6 +42,8 @@ Three layers; dependencies only point downwards.
    - `CanvasRepresentable` bridges to SwiftUI; `updateNSView` diffs the model into views (`sync`).
    - `BlockView`: drag handle in the left gutter (hover), `VersionControlView` (`‹ v2 / 3 ›`, menu from `VersionMenu`) in the right gutter, reference text (`referenceTextView`, read-only) below a dashed separator. The canvas builds a `BlockPresentation` per block from the model; only text changes skip the chrome update.
    - Other block actions: block actions (new, split, merge, trash) are in the window toolbar (`BlockToolbar` in `DocumentWindow`); the "+" between blocks and the drop indicator are owned by `CanvasDocumentView`. Reorders animate; inserts/removals snap.
+   - `Canvas/ReadModeView.swift`: read mode, one non-editable `NSTextView` rendering `finalCopyBlocks` with markers removed; shown over the (hidden, still alive) canvas.
+   - `App/FileTransfer.swift`: save/open panels for export and import. Import hands its `WritingDocument` to `PendingImport`, then calls SwiftUI's `newDocument(contentType:)`; `makeDocument` picks it up.
    - `Views/` SwiftUI chrome: `DocumentWindow` (custom sidebar · canvas · inspector layout, toolbar), `SidebarView` (outline, Parked, Trash; `onMove` reorder), `InspectorView` (versions of the focused block, reference settings, document statistics), `FooterView` (one-line stats; `FooterText` holds the wording). `DocumentStore.statistics` caches counts per version text. `App/Commands.swift` = menus, using `@FocusedValue(\.documentStore)`.
    - `Design/` `Theme` colour tokens (§6), `Typography` (`Preferences` = app-wide typeface/size/typewriter; `TextStyle`).
 

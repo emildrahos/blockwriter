@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WritingCore
 
 @main
 struct WritingApp: App {
@@ -9,7 +10,8 @@ struct WritingApp: App {
         DocumentGroup(editor: { store in
             DocumentWindow(store: store)
         }, makeDocument: { configuration, _ in
-            DocumentStore(configuration: configuration)
+            // File ▸ Import… hands its document over here (SPEC §5.15).
+            DocumentStore(configuration: configuration, document: PendingImport.take())
         })
         .commands { WritingCommands() }
     }
@@ -19,5 +21,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Light mode only (SPEC §6).
         NSApp.appearance = NSAppearance(named: .aqua)
+    }
+}
+
+/// The document File ▸ Import… has prepared for the next new window.
+@MainActor
+enum PendingImport {
+    private static var document: WritingDocument?
+
+    static func set(_ doc: WritingDocument) { document = doc }
+
+    static func take() -> WritingDocument? {
+        defer { document = nil }
+        return document
     }
 }

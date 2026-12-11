@@ -23,7 +23,15 @@ struct DocumentWindow: View {
                         .transition(.move(edge: .leading))
                     Rectangle().fill(Color.hairline).frame(width: 1)
                 }
-                CanvasRepresentable(store: store, style: preferences.textStyle)
+                ZStack {
+                    // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
+                    CanvasRepresentable(store: store, style: preferences.textStyle)
+                        .opacity(store.isReadMode ? 0 : 1)
+                        .allowsHitTesting(!store.isReadMode)
+                    if store.isReadMode {
+                        ReadModeRepresentable(store: store, style: preferences.textStyle)
+                    }
+                }
                 if store.showsInspector {
                     Rectangle().fill(Color.hairline).frame(width: 1)
                     InspectorView(store: store)
@@ -47,9 +55,17 @@ struct DocumentWindow: View {
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 BlockToolbar(store: store)
+                    .disabled(store.isReadMode)
             }
             ToolbarItem(placement: .primaryAction) {
                 VersionToolbarMenu(store: store)
+                    .disabled(store.isReadMode)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Toggle(isOn: Binding(get: { store.isReadMode }, set: { _ in store.toggleReadMode() })) {
+                    Label("Read Mode", systemImage: "book")
+                }
+                .help("Read Mode (⇧⌘E)")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {

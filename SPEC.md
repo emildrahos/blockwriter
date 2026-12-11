@@ -533,3 +533,10 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Elapsed** counts calendar days since the first edit ("first day", "1 day", "26 days").
 - The footer shows only counts until the document's first edit; "writing" time appears from one minute. The with/without spaces choice is remembered app-wide.
 - Statistics are cached per version text in the store, so a keystroke recounts only the edited version.
+
+### Final copy (M4)
+- **Read mode** is a window state (not saved). The canvas stays alive underneath, so leaving read mode is instant and puts the cursor back where it was. Block and version actions (menus and toolbar) are disabled while reading. A Read Mode toggle is in the toolbar.
+- **Export** files end with one newline; an empty final copy exports an empty file. **Copy Final Copy** has no trailing newline. Export panels default to "<title>.md" / "<title>.txt"; an unsaved document is "Untitled".
+- **Import** treats whitespace-only lines as blank, normalises CRLF/CR line endings, trims each block and drops empty ones; an empty file gives a document with one empty block. Files are read as UTF-8, else in the encoding macOS detects. The new document opens as an untitled window (it gets its name when first saved).
+- **Paste as Blocks** inserts into the focused block's list (active or parked), puts the cursor at the end of the last new block, and is one undo step. Like split and merge it adds no writing time and no `wordsAdded`. Blank clipboard text does nothing.
+- The Edit menu's pasteboard group is rebuilt (Cut, Copy, Paste, Paste as Blocks ⇧⌥⌘V, Delete, Select All, then Copy Final Copy ⇧⌥⌘C) to drop "Paste and Match Style".
