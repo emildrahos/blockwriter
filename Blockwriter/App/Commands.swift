@@ -104,10 +104,14 @@ struct WritingCommands: Commands {
                 get: { Preferences.shared.showsMarkdownMarkers },
                 set: { Preferences.shared.showsMarkdownMarkers = $0 }))
             Divider()
-            Picker("Typeface", selection: Binding(
-                get: { Preferences.shared.typeface },
-                set: { Preferences.shared.typeface = $0 })) {
-                ForEach(Typeface.allCases) { Text($0.displayName).tag($0) }
+            Picker("Font", selection: Binding<Typeface?>(
+                get: { Preferences.shared.customFontFamily == nil ? Preferences.shared.typeface : nil },
+                set: { if let typeface = $0 { Preferences.shared.choose(typeface) } })) {
+                ForEach(Typeface.allCases) { Text($0.displayName).tag(Optional($0)) }
+                if let family = Preferences.shared.customFontFamily {
+                    Divider()
+                    Text(family).tag(Typeface?.none)
+                }
             }
             Button("Bigger") { Preferences.shared.makeTextBigger() }
                 .keyboardShortcut("+")

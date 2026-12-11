@@ -9,18 +9,13 @@ enum Typeface: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .serif: "Serif (New York)"
-        case .sans: "Sans (SF Pro)"
-        case .mono: "Mono (SF Mono)"
+        case .serif: "New York"
+        case .sans: "SF Pro"
+        case .mono: "SF Mono"
         }
     }
 
-    /// Body text weight: light, so long text reads calmly (SPEC §11).
-    static let bodyWeight: NSFont.Weight = .light
-    /// Weight for `**bold**`.
-    static let boldWeight: NSFont.Weight = .semibold
-
-    func font(size: CGFloat, weight: NSFont.Weight = Typeface.bodyWeight) -> NSFont {
+    func font(size: CGFloat, weight: NSFont.Weight) -> NSFont {
         switch self {
         case .serif:
             let base = NSFont.systemFont(ofSize: size, weight: weight)
@@ -36,7 +31,48 @@ enum Typeface: String, CaseIterable, Identifiable {
     }
 }
 
-/// App-wide preferences (SPEC §11): typeface, text size, typewriter scrolling.
+/// Body text weight (Settings ▸ Text).
+enum BodyWeight: String, CaseIterable, Identifiable {
+    case light, regular
+    var id: String { rawValue }
+    var displayName: String { self == .light ? "Light" : "Regular" }
+    var body: NSFont.Weight { self == .light ? .light : .regular }
+    /// `**bold**`: one clear step above the body weight.
+    var bold: NSFont.Weight { self == .light ? .semibold : .bold }
+}
+
+/// Line height as a multiple of the text size (Settings ▸ Text).
+enum LineSpacing: String, CaseIterable, Identifiable {
+    case compact, normal, airy
+    var id: String { rawValue }
+    var displayName: String { rawValue.capitalized }
+    var multiplier: CGFloat {
+        switch self {
+        case .compact: 1.3
+        case .normal: 1.5
+        case .airy: 1.75
+        }
+    }
+}
+
+/// Width of the block column (Settings ▸ Text).
+enum BlockWidth: String, CaseIterable, Identifiable {
+    case narrow, medium, wide, full
+    var id: String { rawValue }
+    var displayName: String { rawValue.capitalized }
+    /// Characters per line; `nil` = as wide as the window allows.
+    var characters: Int? {
+        switch self {
+        case .narrow: 55
+        case .medium: 66
+        case .wide: 80
+        case .full: nil
+        }
+    }
+}
+
+/// App-wide preferences (SPEC §11): text appearance and editor switches, edited in
+/// Settings (⌘,) and partly in the View menu. Stored in `UserDefaults`.
 @Observable
 final class Preferences {
     static let shared = Preferences()
@@ -45,12 +81,30 @@ final class Preferences {
     static let maxTextSize: CGFloat = 24
     static let defaultTextSize: CGFloat = 15
 
+    /// One of the built-in typefaces; ignored while `customFontFamily` is set.
     var typeface: Typeface {
         didSet { UserDefaults.standard.set(typeface.rawValue, forKey: "typeface") }
     }
 
+    /// Any installed font family chosen under Settings ▸ Text ▸ Font ▸ Other.
+    var customFontFamily: String? {
+        didSet { UserDefaults.standard.set(customFontFamily, forKey: "customFontFamily") }
+    }
+
     var textSize: CGFloat {
         didSet { UserDefaults.standard.set(Double(textSize), forKey: "textSize") }
+    }
+
+    var bodyWeight: BodyWeight {
+        didSet { UserDefaults.standard.set(bodyWeight.rawValue, forKey: "bodyWeight") }
+    }
+
+    var lineSpacing: LineSpacing {
+        didSet { UserDefaults.standard.set(lineSpacing.rawValue, forKey: "lineSpacing") }
+    }
+
+    var blockWidth: BlockWidth {
+        didSet { UserDefaults.standard.set(blockWidth.rawValue, forKey: "blockWidth") }
     }
 
     var typewriterScrolling: Bool {
@@ -65,13 +119,40 @@ final class Preferences {
     private init() {
         let defaults = UserDefaults.standard
         typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .sans
+        customFontFamily = defaults.string(forKey: "customFontFamily").flatMap {
+            NSFontManager.shared.availableFontFamilies.contains($0) ? $0 : nil   // font since uninstalled
+        }
         let size = defaults.double(forKey: "textSize")
         textSize = size == 0 ? Self.defaultTextSize : min(max(CGFloat(size), Self.minTextSize), Self.maxTextSize)
+        bodyWeight = BodyWeight(rawValue: defaults.string(forKey: "bodyWeight") ?? "") ?? .light
+        lineSpacing = LineSpacing(rawValue: defaults.string(forKey: "lineSpacing") ?? "") ?? .normal
+        blockWidth = BlockWidth(rawValue: defaults.string(forKey: "blockWidth") ?? "") ?? .medium
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
         showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
     }
 
-    var textStyle: TextStyle { TextStyle(typeface: typeface, size: textSize, showsMarkers: showsMarkdownMarkers) }
+    var textStyle: TextStyle {
+        TextStyle(typeface: typeface, size: textSize, showsMarkers: showsMarkdownMarkers,
+                  customFamily: customFontFamily, weight: bodyWeight, lineSpacing: lineSpacing, blockWidth: blockWidth)
+    }
+
+    /// Picks a built-in typeface (clears any custom family).
+    func choose(_ typeface: Typeface) {
+        customFontFamily = nil
+        self.typeface = typeface
+    }
+
+    /// Name shown for the current font.
+    var fontDisplayName: String { customFontFamily ?? typeface.displayName }
+
+    /// Restores every text setting to its default.
+    func resetTextSettings() {
+        choose(.sans)
+        textSize = Self.defaultTextSize
+        bodyWeight = .light
+        lineSpacing = .normal
+        blockWidth = .medium
+    }
 
     /// ⌘+ / ⌘− / ⌘0 (SPEC §6): 1 pt steps within 12–24 pt.
     func makeTextBigger() { textSize = min(textSize + 1, Self.maxTextSize) }
@@ -88,14 +169,36 @@ struct TextStyle: Equatable {
     let size: CGFloat
     /// `false`: markers are hidden and only the rendered bold/italic shows (the default).
     var showsMarkers = false
+    /// An installed font family that replaces `typeface` when set.
+    var customFamily: String? = nil
+    var weight: BodyWeight = .light
+    var lineSpacing: LineSpacing = .normal
+    var blockWidth: BlockWidth = .medium
 
-    var font: NSFont { typeface.font(size: size) }
-    var boldFont: NSFont { typeface.font(size: size, weight: Typeface.boldWeight) }
+    func makeFont(size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        if let customFamily, let font = Self.font(family: customFamily, size: size, weight: weight) {
+            return font
+        }
+        return typeface.font(size: size, weight: weight)
+    }
+
+    /// The family's member closest to `weight` (falls back to its regular face).
+    static func font(family: String, size: CGFloat, weight: NSFont.Weight) -> NSFont? {
+        let descriptor = NSFontDescriptor(fontAttributes: [
+            .family: family,
+            .traits: [NSFontDescriptor.TraitKey.weight: weight],
+        ])
+        if let font = NSFont(descriptor: descriptor, size: size), font.familyName == family { return font }
+        return NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size)
+    }
+
+    var font: NSFont { makeFont(size: size, weight: weight.body) }
+    var boldFont: NSFont { makeFont(size: size, weight: weight.bold) }
     var italicFont: NSFont { font.withTraits(.italic) }
     var boldItalicFont: NSFont { boldFont.withTraits(.italic) }
 
-    /// About 1.5× the font size (SPEC §6).
-    var lineHeight: CGFloat { (size * 1.5).rounded() }
+    /// 1.5× the font size by default (SPEC §6); Settings ▸ Text ▸ Line spacing.
+    var lineHeight: CGFloat { (size * lineSpacing.multiplier).rounded() }
 
     /// Vertically centres glyphs within the taller line.
     var baselineOffset: CGFloat {
@@ -112,17 +215,19 @@ struct TextStyle: Equatable {
         return p
     }
 
-    /// Column width for about 66 characters of body text.
+    /// Column width for the chosen characters per line (about 66 by default);
+    /// effectively unlimited for `.full` (the canvas clamps it to the window).
     var columnWidth: CGFloat {
+        guard let characters = blockWidth.characters else { return .greatestFiniteMagnitude }
         let sample = "the quick brown fox jumps over the lazy dog, Příliš žluťoučký kůň"
         let width = (sample as NSString).size(withAttributes: [.font: font]).width
-        return (width / CGFloat(sample.count) * 66).rounded()
+        return (width / CGFloat(sample.count) * CGFloat(characters)).rounded()
     }
 
     var baseAttributes: [NSAttributedString.Key: Any] { attributes(color: Theme.ink) }
 
     /// Hidden markers: a vanishingly small, transparent glyph (the characters stay in the text).
-    var hiddenMarkerFont: NSFont { typeface.font(size: 0.1) }
+    var hiddenMarkerFont: NSFont { makeFont(size: 0.1, weight: weight.body) }
 
     func attributes(color: NSColor) -> [NSAttributedString.Key: Any] {
         [.font: font, .foregroundColor: color, .paragraphStyle: paragraphStyle, .baselineOffset: baselineOffset]

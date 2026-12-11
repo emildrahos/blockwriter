@@ -47,7 +47,7 @@ Three layers; dependencies only point downwards.
    - `Canvas/ReadModeView.swift`: read mode, one non-editable `NSTextView` rendering `finalCopyBlocks` with markers removed; shown over the (hidden, still alive) canvas.
    - `App/FileTransfer.swift`: save/open panels for export and import. Import hands its `WritingDocument` to `PendingImport`, then calls SwiftUI's `newDocument(contentType:)`; `makeDocument` picks it up.
    - `Views/` SwiftUI chrome: `DocumentWindow` (Notes-style `NavigationSplitView` + `.inspector`, per-column toolbar), `SidebarView` (outline, Parked, Trash; `onMove` reorder), `InspectorView` (versions of the focused block, reference settings, document statistics), `FooterView` (one-line stats; `FooterText` holds the wording). `DocumentStore.statistics` caches counts per version text. `App/Commands.swift` = menus, using `@FocusedValue(\.documentStore)`.
-   - `Design/` `Theme` colour tokens (§6), `Typography` (`Preferences` = app-wide typeface/size/typewriter; `TextStyle`).
+   - `Design/` `Theme` colour tokens (§6), `Typography` (`Preferences` = app-wide font/custom family, size, weight, line spacing, block width, typewriter, markers; `TextStyle` builds fonts and metrics from them). `Views/SettingsView.swift` = the Settings scene (Text, Editor tabs).
 
 ## Conventions
 

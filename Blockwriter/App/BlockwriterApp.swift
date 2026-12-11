@@ -14,6 +14,8 @@ struct BlockwriterApp: App {
             DocumentStore(configuration: configuration, document: PendingImport.take())
         })
         .commands { WritingCommands() }
+
+        Settings { SettingsView() }
     }
 }
 
