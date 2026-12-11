@@ -234,3 +234,28 @@ struct SettingsTests {
         try png.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png"))
     }
 }
+
+/// Stand-ins for SwiftUI's window delegate.
+final class PlainWindowDelegate: NSObject, NSWindowDelegate {}
+final class OwnOptionsWindowDelegate: NSObject, NSWindowDelegate {
+    func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposed: NSApplication.PresentationOptions = []) -> NSApplication.PresentationOptions {
+        proposed.union(.autoHideDock)
+    }
+}
+
+@Suite("Full screen toolbar")
+@MainActor
+struct FullScreenToolbarTests {
+    @Test func delegateAsksToHideTheToolbar() throws {
+        let window = NSWindow()
+        let proposed: NSApplication.PresentationOptions = [.fullScreen, .autoHideMenuBar]
+        for delegate in [PlainWindowDelegate(), OwnOptionsWindowDelegate()] as [NSObject & NSWindowDelegate] {
+            FullScreenToolbarHider.install(on: type(of: delegate))
+            let options = try #require(delegate.window?(window, willUseFullScreenPresentationOptions: proposed))
+            #expect(options.contains(.autoHideToolbar) && options.contains(.fullScreen))
+        }
+        let own = OwnOptionsWindowDelegate().window(window, willUseFullScreenPresentationOptions: proposed)
+        #expect(own.contains(.autoHideDock))                       // the original answer is kept
+    }
+}
+

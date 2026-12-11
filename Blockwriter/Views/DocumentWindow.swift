@@ -276,39 +276,53 @@ struct PanelMaterial: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
-/// In full screen the toolbar lives in a separate strip that content can't draw behind, so
-/// the panels would stop below it. Instead it hides with the menu bar and the panels and page
-/// use the whole screen; pointing at the top edge brings both back (SPEC §11).
+/// In full screen the toolbar lives in a separate strip over the top of the content, so the
+/// panels would seem to stop below it. Instead it hides with the menu bar and the panels and
+/// page use the whole screen; pointing at the top edge brings both back (SPEC §11).
+///
+/// AppKit only accepts `.autoHideToolbar` from the window delegate's
+/// `window(_:willUseFullScreenPresentationOptions:)`, and SwiftUI owns the delegate: we add
+/// (or wrap) that one method on the delegate's class and re-set the delegate so AppKit
+/// notices it. The delegate object itself is untouched.
 struct FullScreenToolbarHider: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { Probe() }
     func updateNSView(_ view: NSView, context: Context) {}
 
     final class Probe: NSView {
-        private var observers: [NSObjectProtocol] = []
-
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            // Leaving the window (nil) removes the observers.
-            observers.forEach(NotificationCenter.default.removeObserver)
-            observers = []
-            guard let window else { return }
-            let center = NotificationCenter.default
-            observers.append(center.addObserver(forName: NSWindow.didEnterFullScreenNotification,
-                                                object: window, queue: .main) { _ in
-                MainActor.assumeIsolated { Self.apply(fullScreen: true) }
-            })
-            observers.append(center.addObserver(forName: NSWindow.didBecomeKeyNotification,
-                                                object: window, queue: .main) { [weak window] _ in
-                MainActor.assumeIsolated {
-                    Self.apply(fullScreen: window?.styleMask.contains(.fullScreen) == true)
-                }
-            })
-            if window.styleMask.contains(.fullScreen) { Self.apply(fullScreen: true) }
+            if !patch() {
+                // SwiftUI may set the window's delegate just after adding the content.
+                DispatchQueue.main.async { [weak self] in _ = self?.patch() }
+            }
         }
 
-        static func apply(fullScreen: Bool) {
-            guard fullScreen else { return }   // leaving full screen resets the options itself
-            NSApp.presentationOptions = [.fullScreen, .autoHideMenuBar, .autoHideToolbar]
+        private func patch() -> Bool {
+            guard let window, let delegate = window.delegate as? NSObject else { return false }
+            FullScreenToolbarHider.install(on: type(of: delegate))
+            window.delegate = window.delegate      // AppKit caches which delegate methods exist
+            return true
+        }
+    }
+
+    private static var patchedClasses: Set<ObjectIdentifier> = []
+
+    static func install(on cls: AnyClass) {
+        guard patchedClasses.insert(ObjectIdentifier(cls)).inserted else { return }
+        let selector = #selector(NSWindowDelegate.window(_:willUseFullScreenPresentationOptions:))
+        let extra = NSApplication.PresentationOptions([.autoHideMenuBar, .autoHideToolbar]).rawValue
+        typealias Implementation = @convention(c) (AnyObject, Selector, NSWindow, UInt) -> UInt
+        if let method = class_getInstanceMethod(cls, selector) {
+            let original = unsafeBitCast(method_getImplementation(method), to: Implementation.self)
+            let block: @convention(block) (AnyObject, NSWindow, UInt) -> UInt = { object, window, proposed in
+                original(object, selector, window, proposed) | extra
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        } else {
+            let block: @convention(block) (AnyObject, NSWindow, UInt) -> UInt = { _, _, proposed in
+                proposed | extra
+            }
+            class_addMethod(cls, selector, imp_implementationWithBlock(block), "Q@:@Q")
         }
     }
 }
