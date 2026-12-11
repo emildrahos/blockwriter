@@ -1,0 +1,180 @@
+import Foundation
+import Testing
+import WritingCore
+@testable import WritingApp
+
+@Suite("Store: structural actions & undo")
+@MainActor
+struct StructuralUndoTests {
+    @Test func splitIsOneUndoStepAndFocusesNewBlock() async throws {
+        let (store, undo) = try await TestSupport.store(["Hello world"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        store.selection = NSRange(location: 5, length: 0)
+
+        TestSupport.step(undo) { store.splitFocusedBlock() }
+        #expect(store.texts == ["Hello", "world"])
+        #expect(store.focusRequest?.target == FocusTarget(blockID: store.document.blocks[1].id,
+                                                          selection: NSRange(location: 0, length: 0)))
+        undo.undo()
+        #expect(store.texts == ["Hello world"])
+        #expect(store.focusRequest?.target.blockID == id)
+        #expect(store.focusRequest?.target.selection == NSRange(location: 5, length: 0))
+        undo.redo()
+        #expect(store.texts == ["Hello", "world"])
+    }
+
+    @Test func splitWhenNotEditingSplitsAtEnd() async throws {
+        let (store, undo) = try await TestSupport.store(["Hello"])
+        store.focusDidChange(to: store.document.blocks[0].id, editing: false)
+        TestSupport.step(undo) { store.splitFocusedBlock() }
+        #expect(store.texts == ["Hello", ""])
+    }
+
+    @Test func mergeUndoRestoresBothBlocksAndEmptiesTrash() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B", "C"])
+        store.focusDidChange(to: store.document.blocks[0].id, editing: true)
+        TestSupport.step(undo) { store.mergeFocusedWithNext() }
+        #expect(store.texts == ["A\n\nB", "C"])
+        #expect(store.document.trash.count == 1)
+        #expect(store.focusRequest?.target.selection == NSRange(location: 3, length: 0))
+        undo.undo()
+        #expect(store.texts == ["A", "B", "C"])
+        #expect(store.document.trash.isEmpty)
+    }
+
+    @Test func mergeWithPreviousFromLowerBlock() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B"])
+        store.focusDidChange(to: store.document.blocks[1].id, editing: true)
+        #expect(store.canMergeWithPrevious && !store.canMergeWithNext)
+        TestSupport.step(undo) { store.mergeFocusedWithPrevious() }
+        #expect(store.texts == ["A\n\nB"])
+    }
+
+    @Test func trashAndUndo() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B", "C"])
+        let b = store.document.blocks[1].id
+        store.focusDidChange(to: b, editing: true)
+        TestSupport.step(undo) { store.trashFocusedBlock() }
+        #expect(store.texts == ["A", "C"])
+        #expect(store.focusRequest?.target.blockID == store.document.blocks[1].id)   // "C" took its place
+        undo.undo()
+        #expect(store.texts == ["A", "B", "C"])
+        #expect(store.focusRequest?.target.blockID == b)
+    }
+
+    @Test func moveUpDownAndUndo() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B", "C"])
+        store.focusDidChange(to: store.document.blocks[2].id, editing: true)
+        TestSupport.step(undo) { store.moveFocusedBlock(by: -1) }
+        TestSupport.step(undo) { store.moveFocusedBlock(by: -1) }
+        #expect(store.texts == ["C", "A", "B"])
+        undo.undo()
+        #expect(store.texts == ["A", "C", "B"])
+        undo.undo()
+        #expect(store.texts == ["A", "B", "C"])
+        #expect(!undo.canUndo)
+    }
+
+    @Test func noOpMoveRegistersNoUndo() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B"])
+        store.focusDidChange(to: store.document.blocks[0].id, editing: true)
+        TestSupport.step(undo) { store.moveFocusedBlock(by: -1) }
+        #expect(undo.undoActionName.isEmpty)
+        #expect(store.texts == ["A", "B"])
+    }
+
+    @Test func dragMove() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B", "C"])
+        TestSupport.step(undo) { store.moveBlock(store.document.blocks[0].id, toOffset: 3) }
+        #expect(store.texts == ["B", "C", "A"])
+        undo.undo()
+        #expect(store.texts == ["A", "B", "C"])
+    }
+
+    @Test func typingAndStructureInterleaveCorrectly() async throws {
+        let (store, undo) = try await TestSupport.store(["One"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.userEditedText("One two", blockID: id) }
+        store.selection = NSRange(location: 3, length: 0)
+        TestSupport.step(undo) { store.splitFocusedBlock() }
+        let second = store.document.blocks[1].id
+        store.focusDidChange(to: second, editing: true)
+        TestSupport.step(undo) { store.userEditedText("two!", blockID: second) }
+        #expect(store.texts == ["One", "two!"])
+
+        undo.undo(); #expect(store.texts == ["One", "two"])
+        undo.undo(); #expect(store.texts == ["One two"])
+        undo.undo(); #expect(store.texts == ["One"])
+        undo.redo(); undo.redo(); undo.redo()
+        #expect(store.texts == ["One", "two!"])
+    }
+
+    @Test func insertBlockAt() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B"])
+        TestSupport.step(undo) { store.insertBlock(at: 1) }
+        #expect(store.texts == ["A", "", "B"])
+        #expect(store.focusRequest?.target.blockID == store.document.blocks[1].id)
+        undo.undo()
+        #expect(store.texts == ["A", "B"])
+    }
+
+    @Test func pristineBlockIsRemovedWhenFocusLeaves() async throws {
+        let (store, undo) = try await TestSupport.store(["A"])
+        let a = store.document.blocks[0].id
+        store.focusDidChange(to: a, editing: true)
+        store.selection = NSRange(location: 1, length: 0)
+        TestSupport.step(undo) { store.splitFocusedBlock() }      // at end → empty block
+        let empty = store.document.blocks[1].id
+        store.focusDidChange(to: empty, editing: true)
+        store.focusDidChange(to: a, editing: true)
+        #expect(store.texts == ["A"])
+        // Undo of the split still works on the cleaned-up document.
+        undo.undo()
+        #expect(store.texts == ["A"])
+        #expect(store.document.blocks.count == 1)
+    }
+
+    @Test func typedBlockSurvivesFocusLoss() async throws {
+        let (store, undo) = try await TestSupport.store(["A"])
+        let a = store.document.blocks[0].id
+        store.focusDidChange(to: a, editing: true)
+        store.selection = NSRange(location: 1, length: 0)
+        TestSupport.step(undo) { store.splitFocusedBlock() }
+        let b = store.document.blocks[1].id
+        store.focusDidChange(to: b, editing: true)
+        TestSupport.step(undo) { store.userEditedText("x", blockID: b) }
+        store.focusDidChange(to: a, editing: true)
+        #expect(store.texts == ["A", "x"])
+    }
+
+    @Test func navigationMovesFocusToBlockEnd() async throws {
+        let (store, _) = try await TestSupport.store(["A", "B"])
+        store.focusDidChange(to: store.document.blocks[0].id, editing: true)
+        store.focusAdjacentBlock(1)
+        #expect(store.focusRequest?.target == FocusTarget(blockID: store.document.blocks[1].id, selection: nil))
+        store.focusDidChange(to: store.document.blocks[1].id, editing: true)
+        let before = store.focusRequest?.token
+        store.focusAdjacentBlock(1)                                    // at the end: nothing
+        #expect(store.focusRequest?.token == before)
+    }
+
+    @Test func escAndReturnToggleEditing() async throws {
+        let (store, _) = try await TestSupport.store(["A"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        store.leaveEditing()
+        #expect(store.focusRequest?.target == FocusTarget(blockID: id, selection: nil, editing: false))
+        store.focusDidChange(to: id, editing: false)
+        store.enterEditing()
+        #expect(store.focusRequest?.target.editing == true)
+    }
+
+    @Test func savedSnapshotLeavesOutPristineBlocks() async throws {
+        let (store, undo) = try await TestSupport.store(["A"])
+        TestSupport.step(undo) { store.insertBlock(at: 1) }
+        let snapshot = try await store.snapshot(contentType: .writingDocument)
+        #expect(snapshot.document.blocks.count == 1)
+    }
+}

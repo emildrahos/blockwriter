@@ -1,0 +1,45 @@
+import AppKit
+import WritingCore
+@testable import WritingApp
+
+@MainActor
+enum TestSupport {
+    /// A store with the given block texts and its own undo manager (one group per call to `step`).
+    /// With `groupsByEvent: true` the undo manager behaves like the app's (needed when typing through text views).
+    static func store(_ texts: [String], clock: ManualClock = ManualClock(),
+                      groupsByEvent: Bool = false) async throws -> (DocumentStore, UndoManager) {
+        let store = DocumentStore(clock: clock)
+        var doc = WritingDocument(createdAt: clock.now())
+        doc.blocks = texts.map { Block.withText($0, at: clock.now(), origin: nil) }
+        try await store.apply(snapshot: DecodedDocument(document: doc), previous: nil)
+        let undo = UndoManager()
+        undo.groupsByEvent = groupsByEvent
+        store.undoManager = undo
+        return (store, undo)
+    }
+
+    /// Runs `body` as one undo group, like one user event.
+    static func step(_ undo: UndoManager, _ body: () -> Void) {
+        undo.beginUndoGrouping()
+        body()
+        undo.endUndoGrouping()
+    }
+
+    static func canvas(for store: DocumentStore, width: CGFloat = 1000, height: CGFloat = 700) -> CanvasScrollView {
+        let scroll = CanvasScrollView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+        scroll.canvas.store = store
+        sync(scroll, store)
+        scroll.tile()
+        return scroll
+    }
+
+    static func sync(_ scroll: CanvasScrollView, _ store: DocumentStore, style: TextStyle = TextStyle(typeface: .serif, size: 18)) {
+        scroll.canvas.sync(CanvasState(blocks: store.document.blocks, focusedBlockID: store.focusedBlockID,
+                                       isEditing: store.isEditing, focusRequest: store.focusRequest,
+                                       style: style, editable: !store.isReadOnly))
+    }
+}
+
+extension DocumentStore {
+    var texts: [String] { document.blocks.map(\.currentVersion.text) }
+}

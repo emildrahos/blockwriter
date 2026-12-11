@@ -11,10 +11,7 @@ struct WritingApp: App {
         }, makeDocument: { configuration, _ in
             DocumentStore(configuration: configuration)
         })
-        .commands {
-            // No printing in v1; frees ⇧⌘P for Park (SPEC §11).
-            CommandGroup(replacing: .printItem) {}
-        }
+        .commands { WritingCommands() }
     }
 }
 

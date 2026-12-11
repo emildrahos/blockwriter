@@ -29,102 +29,373 @@ final class CanvasScrollView: NSScrollView {
     }
 }
 
-final class CanvasDocumentView: NSView {
+/// The values the canvas mirrors from the store on every update.
+struct CanvasState {
+    var blocks: [Block]
+    var focusedBlockID: UUID?
+    var isEditing: Bool
+    var focusRequest: FocusRequest?
+    var style: TextStyle
+    var editable: Bool
+}
+
+final class CanvasDocumentView: NSView, BlockViewDelegate {
+    weak var store: DocumentStore?
+
     private(set) var blockViews: [BlockView] = []
+    private var viewsByID: [UUID: BlockView] = [:]
     private var style = Preferences.shared.textStyle
     private var editable = true
+    private var focusedBlockID: UUID?
+    private var lastFocusToken: UUID?
     private var didInitialFocus = false
 
-    var onTextChange: ((UUID, String) -> Void)?
+    private let dropIndicator = NSView()
+    private var dropIndex: Int?
+    private let plusButton = NSButton()
+    private var plusIndex: Int?
+    private var hoverArea: NSTrackingArea?
 
-    static let minSideMargin: CGFloat = 32
+    static let minSideMargin: CGFloat = 24
     static let blockSpacing: CGFloat = 14
     static let topMargin: CGFloat = 48
     static let bottomMargin: CGFloat = 160
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        registerForDraggedTypes([.writingBlock])
+
+        dropIndicator.wantsLayer = true
+        dropIndicator.layer?.backgroundColor = Theme.accent.cgColor
+        dropIndicator.layer?.cornerRadius = 1
+        dropIndicator.isHidden = true
+        addSubview(dropIndicator)
+
+        plusButton.image = NSImage(systemSymbolName: "plus.circle", accessibilityDescription: "New block here")
+        plusButton.isBordered = false
+        plusButton.contentTintColor = Theme.inkFaint
+        plusButton.toolTip = "New block"
+        plusButton.target = self
+        plusButton.action = #selector(plusPressed)
+        plusButton.refusesFirstResponder = true
+        plusButton.isHidden = true
+        addSubview(plusButton)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
 
     override func draw(_ dirtyRect: NSRect) {
         Theme.paper.setFill()
         dirtyRect.fill()
     }
 
-    // MARK: Sync with the model
+    // MARK: - Sync with the model
 
-    func sync(blocks: [Block], style newStyle: TextStyle, editable newEditable: Bool) {
-        var existing = Dictionary(uniqueKeysWithValues: blockViews.map { ($0.blockID, $0) })
+    func sync(_ state: CanvasState) {
+        let oldOrder = blockViews.map(\.blockID)
+        var remaining = viewsByID
         var ordered: [BlockView] = []
-        for block in blocks {
+        ordered.reserveCapacity(state.blocks.count)
+        for block in state.blocks {
             let text = block.currentVersion.text
-            if let view = existing.removeValue(forKey: block.id) {
-                view.setText(text)
+            if let view = remaining.removeValue(forKey: block.id) {
+                if view.lastText != text { view.setText(text) }
                 ordered.append(view)
             } else {
-                let view = BlockView(blockID: block.id, text: text, style: newStyle, editable: newEditable)
-                view.onTextChange = { [weak self] id, text in self?.onTextChange?(id, text) }
-                view.onHeightChange = { [weak self] in self?.relayout() }
-                addSubview(view)
+                let view = BlockView(blockID: block.id, text: text, style: state.style, editable: state.editable)
+                view.delegate = self
+                addSubview(view, positioned: .below, relativeTo: dropIndicator)
+                viewsByID[block.id] = view
                 ordered.append(view)
             }
         }
-        for view in existing.values { view.removeFromSuperview() }
+        for (id, view) in remaining {
+            view.removeFromSuperview()
+            viewsByID[id] = nil
+        }
         blockViews = ordered
 
-        for view in blockViews {
-            view.setStyle(newStyle)
-            view.setEditable(newEditable)
+        if state.style != style || state.editable != editable {
+            for view in blockViews {
+                view.setStyle(state.style)
+                view.setEditable(state.editable)
+            }
+            style = state.style
+            editable = state.editable
         }
-        style = newStyle
-        editable = newEditable
-        relayout()
-        focusLastBlockIfNeeded()
+
+        focusedBlockID = state.focusedBlockID
+        for view in blockViews {
+            view.focusState = view.blockID == state.focusedBlockID ? (state.isEditing ? .editing : .selected) : .none
+        }
+
+        // Reordering animates; insertions and removals snap.
+        let newOrder = ordered.map(\.blockID)
+        let reordered = oldOrder.count == newOrder.count && oldOrder != newOrder && Set(oldOrder) == Set(newOrder)
+        relayout(animated: reordered)
+
+        if let request = state.focusRequest, request.token != lastFocusToken {
+            lastFocusToken = request.token
+            // Apply after the current SwiftUI update has finished.
+            DispatchQueue.main.async { [weak self] in self?.apply(request) }
+        } else {
+            focusLastBlockIfNeeded()
+        }
     }
 
-    // MARK: Layout
+    // MARK: - Layout
 
-    func relayout() {
+    private var columnWidth: CGFloat {
+        guard let scrollView = enclosingScrollView else { return style.columnWidth }
+        let width = scrollView.contentSize.width
+        let available = width - 2 * Self.minSideMargin - BlockView.width(forColumn: 0)
+        return max(120, min(style.columnWidth, available))
+    }
+
+    func relayout(animated: Bool = false) {
         guard let scrollView = enclosingScrollView else { return }
         let width = scrollView.contentSize.width
-        let column = max(120, min(style.columnWidth, width - 2 * Self.minSideMargin - 2 * BlockView.horizontalPadding))
-        let x = ((width - column) / 2 - BlockView.horizontalPadding).rounded()
+        let column = columnWidth
+        let blockWidth = BlockView.width(forColumn: column)
+        // Centre the text column; the gutter hangs into the left margin.
+        let x = ((width - column) / 2 - BlockView.horizontalPadding - BlockView.gutter).rounded()
 
         var y = Self.topMargin
+        var frames: [(BlockView, NSRect)] = []
         for view in blockViews {
             let height = view.layout(columnWidth: column)
-            let frame = NSRect(x: x, y: y, width: column + 2 * BlockView.horizontalPadding, height: height)
-            if view.frame != frame { view.frame = frame }
+            frames.append((view, NSRect(x: x, y: y, width: blockWidth, height: height)))
             y += height + Self.blockSpacing
         }
         let total = max(y + Self.bottomMargin, scrollView.contentSize.height)
         let size = NSSize(width: width, height: total)
         if frame.size != size { setFrameSize(size) }
+
+        if animated {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.28
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.9, 0.3, 1)  // soft, no overshoot
+                for (view, frame) in frames where view.frame != frame { view.animator().frame = frame }
+            }
+        } else {
+            for (view, frame) in frames where view.frame != frame { view.frame = frame }
+        }
     }
 
-    // MARK: Focus
+    // MARK: - Focus
+
+    private func apply(_ request: FocusRequest) {
+        guard let window, let view = viewsByID[request.target.blockID] else { return }
+        relayout()
+        if request.target.editing {
+            let length = view.textLength
+            let selection = request.target.selection.map {
+                NSRange(location: min($0.location, length), length: min($0.length, length - min($0.location, length)))
+            } ?? NSRange(location: length, length: 0)
+            if window.firstResponder !== view.textView {
+                window.makeFirstResponder(view.textView)
+            }
+            view.textView.setSelectedRange(selection)
+            store?.focusDidChange(to: view.blockID, editing: true)
+            store?.selection = selection
+            if request.reveal { reveal(view, caret: true) }
+        } else {
+            window.makeFirstResponder(self)
+            store?.focusDidChange(to: view.blockID, editing: false)
+            if request.reveal { reveal(view, caret: false) }
+        }
+    }
+
+    private func reveal(_ view: BlockView, caret: Bool) {
+        if caret {
+            view.textView.scrollRangeToVisible(view.textView.selectedRange())
+        }
+        let visible = visibleRect
+        let target = view.frame.insetBy(dx: 0, dy: -24)
+        if target.height <= visible.height {
+            scrollToVisible(target)
+        } else if !caret {
+            scrollToVisible(NSRect(x: target.minX, y: target.minY, width: target.width, height: visible.height))
+        }
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         focusLastBlockIfNeeded()
     }
 
+    /// On open, the cursor goes to the end of the last block, ready to continue writing.
     private func focusLastBlockIfNeeded() {
-        // On open, the cursor goes to the end of the last block, ready to continue writing.
-        guard !didInitialFocus, let window, let last = blockViews.last else { return }
+        guard !didInitialFocus, window != nil, let last = blockViews.last else { return }
         didInitialFocus = true
-        DispatchQueue.main.async {
-            window.makeFirstResponder(last.textView)
-            last.textView.setSelectedRange(NSRange(location: (last.text as NSString).length, length: 0))
+        let request = FocusRequest(target: FocusTarget(blockID: last.blockID, selection: nil), reveal: true)
+        DispatchQueue.main.async { [weak self] in self?.apply(request) }
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok, let id = focusedBlockID { store?.focusDidChange(to: id, editing: false) }
+        return ok
+    }
+
+    /// Keys while a block is selected but not being edited.
+    override func keyDown(with event: NSEvent) {
+        guard let store else { return super.keyDown(with: event) }
+        let plain = event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
+        switch (event.keyCode, plain) {
+        case (36, true), (76, true): store.enterEditing()             // Return / Enter
+        case (126, true): store.focusAdjacentBlock(-1, editing: false) // ↑
+        case (125, true): store.focusAdjacentBlock(1, editing: false)  // ↓
+        case (53, true): break                                          // Esc: already out of editing
+        default: super.keyDown(with: event)
         }
     }
 
     /// Clicks in empty canvas space put the cursor at the end of the nearest block.
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        let target = blockViews.min { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }
-        guard let target else { return }
-        window?.makeFirstResponder(target.textView)
-        target.textView.setSelectedRange(NSRange(location: (target.text as NSString).length, length: 0))
+        guard let target = blockViews.min(by: { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }) else { return }
+        apply(FocusRequest(target: FocusTarget(blockID: target.blockID, selection: nil), reveal: false))
+    }
+
+    // MARK: - BlockViewDelegate
+
+    func blockTextDidChange(_ block: BlockView) {
+        store?.userEditedText(block.lastText, blockID: block.blockID)
+    }
+
+    func blockSelectionDidChange(_ block: BlockView) {
+        guard block.blockID == focusedBlockID || block.textView.window?.firstResponder === block.textView else { return }
+        store?.selection = block.textView.selectedRange()
+    }
+
+    func blockDidBeginEditing(_ block: BlockView) {
+        store?.selection = block.textView.selectedRange()
+        store?.focusDidChange(to: block.blockID, editing: true)
+    }
+
+    func blockHeightDidChange(_ block: BlockView) {
+        relayout()
+    }
+
+    func blockRequestsSplit(_ block: BlockView, at offset: Int?) {
+        if block.textView.window?.firstResponder === block.textView {
+            store?.selection = block.textView.selectedRange()
+            store?.focusDidChange(to: block.blockID, editing: true)
+        }
+        store?.split(blockID: block.blockID, at: offset)
+    }
+
+    func blockRequestsLeaveEditing(_ block: BlockView) {
+        store?.leaveEditing()
+    }
+
+    // MARK: - "+" between blocks (SPEC §5.1)
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        updatePlusButton(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        plusIndex = nil
+        plusButton.isHidden = true
+    }
+
+    /// The insertion index for a point in a gap between blocks (or just after the last one).
+    private func gapIndex(at point: NSPoint) -> Int? {
+        guard editable, !blockViews.isEmpty else { return nil }
+        let slack: CGFloat = 5
+        for i in 1..<max(blockViews.count, 1) where i < blockViews.count {
+            let top = blockViews[i - 1].frame.maxY - slack
+            let bottom = blockViews[i].frame.minY + slack
+            if point.y >= top && point.y <= bottom { return i }
+        }
+        let lastBottom = blockViews[blockViews.count - 1].frame.maxY
+        if point.y >= lastBottom - slack && point.y <= lastBottom + 36 { return blockViews.count }
+        return nil
+    }
+
+    private func updatePlusButton(at point: NSPoint) {
+        guard let index = gapIndex(at: point), let first = blockViews.first else {
+            plusIndex = nil
+            plusButton.isHidden = true
+            return
+        }
+        plusIndex = index
+        let y = index < blockViews.count
+            ? blockViews[index].frame.minY - Self.blockSpacing / 2
+            : blockViews[index - 1].frame.maxY + Self.blockSpacing / 2 + 4
+        plusButton.frame = NSRect(x: first.frame.minX + 6, y: y - 10, width: 20, height: 20)
+        plusButton.isHidden = false
+    }
+
+    @objc private func plusPressed() {
+        guard let index = plusIndex else { return }
+        plusButton.isHidden = true
+        store?.insertBlock(at: index)
+    }
+
+    // MARK: - Drag and drop reordering (SPEC §5.4)
+
+    private func dropIndex(for sender: NSDraggingInfo) -> Int {
+        let point = convert(sender.draggingLocation, from: nil)
+        return blockViews.firstIndex { point.y < $0.frame.midY } ?? blockViews.count
+    }
+
+    private func showDropIndicator(at index: Int) {
+        guard let first = blockViews.first else { return }
+        let y: CGFloat
+        if index < blockViews.count {
+            y = blockViews[index].frame.minY - Self.blockSpacing / 2
+        } else {
+            y = blockViews[blockViews.count - 1].frame.maxY + Self.blockSpacing / 2
+        }
+        let x = first.frame.minX + BlockView.gutter
+        dropIndicator.frame = NSRect(x: x, y: y - 1, width: first.frame.width - BlockView.gutter, height: 2)
+        dropIndicator.isHidden = false
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        draggingUpdated(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard editable, sender.draggingPasteboard.string(forType: .writingBlock) != nil else { return [] }
+        let index = dropIndex(for: sender)
+        dropIndex = index
+        showDropIndicator(at: index)
+        autoscroll(with: NSApp.currentEvent ?? NSEvent())
+        return .move
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropIndicator.isHidden = true
+        dropIndex = nil
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        dropIndicator.isHidden = true
+        guard let string = sender.draggingPasteboard.string(forType: .writingBlock),
+              let id = UUID(uuidString: string), let index = dropIndex else { return false }
+        dropIndex = nil
+        store?.moveBlock(id, toOffset: index)
+        return true
     }
 }
 
@@ -135,13 +406,18 @@ struct CanvasRepresentable: NSViewRepresentable {
 
     func makeNSView(context: Context) -> CanvasScrollView {
         let view = CanvasScrollView(frame: .zero)
-        view.canvas.onTextChange = { [weak store] id, text in
-            store?.userEditedText(text, blockID: id)
-        }
+        view.canvas.store = store
         return view
     }
 
     func updateNSView(_ view: CanvasScrollView, context: Context) {
-        view.canvas.sync(blocks: store.document.blocks, style: style, editable: !store.isReadOnly)
+        view.canvas.sync(CanvasState(
+            blocks: store.document.blocks,
+            focusedBlockID: store.focusedBlockID,
+            isEditing: store.isEditing,
+            focusRequest: store.focusRequest,
+            style: style,
+            editable: !store.isReadOnly
+        ))
     }
 }

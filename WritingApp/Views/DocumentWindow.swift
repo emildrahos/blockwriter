@@ -1,24 +1,50 @@
 import SwiftUI
 import WritingCore
 
-/// The content of one document window.
+/// The content of one document window: sidebar · canvas (inspector in M2).
+/// A custom layout rather than NavigationSplitView, so the panes read as paper (SPEC §11).
 struct DocumentWindow: View {
     let store: DocumentStore
     @Environment(\.undoManager) private var undoManager
     private let preferences = Preferences.shared
+
+    static let sidebarWidth: CGFloat = 230
 
     var body: some View {
         VStack(spacing: 0) {
             if let version = store.newerSchemaVersion {
                 ReadOnlyBanner(version: version)
             }
-            CanvasRepresentable(store: store, style: preferences.textStyle)
+            HStack(spacing: 0) {
+                if store.showsSidebar {
+                    SidebarView(store: store)
+                        .frame(width: Self.sidebarWidth)
+                        .transition(.move(edge: .leading))
+                    Rectangle().fill(Color.hairline).frame(width: 1)
+                }
+                CanvasRepresentable(store: store, style: preferences.textStyle)
+            }
         }
         .background(Color.paper)
-        .frame(minWidth: 520, minHeight: 420)
+        .frame(minWidth: 620, minHeight: 420)
         .preferredColorScheme(.light)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    toggleSidebar()
+                } label: {
+                    Image(systemName: "sidebar.left")
+                }
+                .help("Toggle Sidebar (⌃⌘S)")
+            }
+        }
+        .focusedSceneValue(\.documentStore, store)
         .onAppear { store.undoManager = undoManager }
         .onChange(of: undoManager) { _, new in store.undoManager = new }
+    }
+
+    private func toggleSidebar() {
+        withAnimation(.easeInOut(duration: 0.2)) { store.showsSidebar.toggle() }
     }
 }
 

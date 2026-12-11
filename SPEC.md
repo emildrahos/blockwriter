@@ -464,14 +464,17 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Duplicate as new version is ⇧⌥⌘N**, not ⌥⌘D: ⌥⌘D is the system-wide "Hide/Show Dock" and never reaches the app.
 - **⇧⌥⌘V (Paste as Blocks)** takes over the standard Edit ▸ "Paste and Match Style" shortcut. That item is removed, because paste is always plain text anyway.
 - **⇧⌘P (Park)**: the default File ▸ Page Setup… (⇧⌘P) and Print… (⌘P) items are removed. v1 has no printing.
-- **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing.
+- **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing, and **↑ / ↓** move the block selection without entering editing.
+- **New Block Below** is in the Block menu without a shortcut (⌘Return at the end of a block does the same).
 
 ### Blocks, split & merge
 - Paragraphs inside a block are separated by a single newline. Return on an empty trailing line removes that empty line and creates a new block below. Pasted text with blank lines stays in the block as is.
 - A **new empty block** (split at end, "+", Return on an empty trailing line) has `firstEditedAt == nil`, so the empty-content rule (§5.9) can remove it. Only a split that carries text sets the new block's timestamps to now.
 - The **last remaining active block** is never removed by the empty-content rule.
 - Split with a selection splits at the selection start. Split at the very start of a block leaves the upper version empty; that counts as an edit, so the version is kept.
-- Merging with an empty side adds no blank-line separator.
+- Merging with an empty side adds no blank-line separator. Merging or trashing a pristine-empty block discards it instead of putting it in the Trash.
+- Moving the last active block to the Trash leaves a fresh empty block, so there is always somewhere to write.
+- The automatic empty-block removal (§5.9) is not an undo step.
 - Split and merge edits update version `lastEditedAt` (and `firstEditedAt` if nil) but add no active writing time and no `wordsAdded`. Only typing counts.
 
 ### Versions & references

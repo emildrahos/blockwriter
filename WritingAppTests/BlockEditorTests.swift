@@ -12,7 +12,8 @@ struct BlockEditorTests {
         let clock = ManualClock()
         let blocks = texts.map { Block.withText($0, at: clock.now(), origin: nil) }
         let scroll = CanvasScrollView(frame: NSRect(x: 0, y: 0, width: width, height: 700))
-        scroll.canvas.sync(blocks: blocks, style: style, editable: true)
+        scroll.canvas.sync(CanvasState(blocks: blocks, focusedBlockID: nil, isEditing: false, focusRequest: nil,
+                                       style: style, editable: true))
         scroll.tile()
         return scroll
     }
@@ -55,12 +56,10 @@ struct BlockEditorTests {
     @Test func typingRestylesAndRegrows() throws {
         let canvas = makeCanvas(["x"]).canvas
         let block = canvas.blockViews[0]
-        var reported: String?
-        canvas.onTextChange = { _, text in reported = text }
         let before = block.frame.height
         block.textView.setSelectedRange(NSRange(location: 1, length: 0))
         block.textView.insertText(" *hi*\nsecond line\nthird line", replacementRange: block.textView.selectedRange())
-        #expect(reported == "x *hi*\nsecond line\nthird line")
+        #expect(block.lastText == "x *hi*\nsecond line\nthird line")
         #expect(block.frame.height > before)
         let color = block.textView.textStorage?.attribute(.foregroundColor, at: 2, effectiveRange: nil) as? NSColor
         #expect(color == Theme.inkFaint)
@@ -69,7 +68,7 @@ struct BlockEditorTests {
     @Test func columnIsCentredAndAbout66Characters() {
         let scroll = makeCanvas(["text"], width: 1400)
         let view = scroll.canvas.blockViews[0]
-        #expect(abs(view.frame.midX - scroll.contentSize.width / 2) <= 1)
+        #expect(abs(view.textView.convert(view.textView.bounds, to: scroll.canvas).midX - scroll.contentSize.width / 2) <= 1)
         #expect((480...720).contains(view.textView.frame.width))
     }
 
@@ -82,6 +81,7 @@ struct BlockEditorTests {
         let scroll = makeCanvas([
             "The **first** thought, with *italic* and _underscore italic_ and ***both***. Příliš žluťoučký kůň úpěl ďábelské ódy.",
             "A second block\nwith a second line, and snake_case_name, and 2 * 3 = 6.",
+            "Third block.",
         ])
         let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = scroll

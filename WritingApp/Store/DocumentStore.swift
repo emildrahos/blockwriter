@@ -8,6 +8,24 @@ extension UTType {
     nonisolated static let writingDocument = UTType(exportedAs: "com.placeholder.writingapp.document", conformingTo: .package)
 }
 
+/// Where the editor focus is (or should go).
+struct FocusTarget: Equatable {
+    var blockID: UUID
+    /// UTF-16 selection inside the block; `nil` = end of text.
+    var selection: NSRange?
+    /// `true` = cursor in the text; `false` = block selected for block-level shortcuts (after Esc).
+    var editing: Bool = true
+}
+
+/// A one-shot request for the canvas to move focus. The token makes repeated
+/// requests for the same target distinguishable.
+struct FocusRequest: Equatable {
+    let token = UUID()
+    var target: FocusTarget
+    /// Scroll the block into view.
+    var reveal: Bool = true
+}
+
 /// The store layer (SPEC §8): owns the document value, applies model
 /// operations, registers undo (which also drives autosave) and exposes
 /// state to the views.
@@ -20,6 +38,18 @@ final class DocumentStore: Document {
     private(set) var newerSchemaVersion: Int?
 
     var isReadOnly: Bool { newerSchemaVersion != nil }
+
+    // MARK: Editor state (not saved)
+
+    /// The focused block: being edited, or selected after Esc.
+    private(set) var focusedBlockID: UUID?
+    private(set) var isEditing = false
+    private(set) var focusRequest: FocusRequest?
+    var showsSidebar = true
+
+    /// Last known selection in the focused block (UTF-16). Updated by the editor on every
+    /// selection change, so it is not observed.
+    @ObservationIgnored var selection = NSRange(location: 0, length: 0)
 
     @ObservationIgnored var undoManager: UndoManager?
     @ObservationIgnored let clock: any WallClock
@@ -42,7 +72,7 @@ final class DocumentStore: Document {
         self.document = WritingDocument.new(clock: clock)
     }
 
-    // MARK: Reading & writing (SwiftUI Document, macOS 27)
+    // MARK: - Reading & writing (SwiftUI Document, macOS 27)
 
     nonisolated func reader(configuration: sending ReadConfiguration) -> sending FileWrapperDocumentReader<DecodedDocument> {
         FileWrapperDocumentReader(configuration) { wrapper in
@@ -54,10 +84,12 @@ final class DocumentStore: Document {
         document = snapshot.document
         newerSchemaVersion = snapshot.newerSchemaVersion
         typingGroup = nil
+        focusedBlockID = nil
+        isEditing = false
     }
 
     func snapshot(contentType: UTType) async throws -> sending DecodedDocument {
-        var copy = document
+        var copy = document.prunedForSaving()
         if let url = fileConfiguration?.fileURL {
             copy.title = url.deletingPathExtension().lastPathComponent
         }
@@ -72,7 +104,7 @@ final class DocumentStore: Document {
         }
     }
 
-    // MARK: Typing
+    // MARK: - Typing
 
     /// Called by the editor after every user text change in a block's current version.
     func userEditedText(_ text: String, blockID: UUID) {
@@ -109,7 +141,197 @@ final class DocumentStore: Document {
                 store.registerTextUndo(blockID: blockID, versionID: versionID, text: current)
                 store.document.restoreText(text, blockID: blockID, versionID: versionID)
                 store.typingGroup = nil
+                if store.focusedBlockID != blockID {
+                    store.requestFocus(FocusTarget(blockID: blockID, selection: nil))
+                }
             }
         }
     }
+
+    // MARK: - Structural actions (each one undo step, SPEC §5.18)
+
+    /// Applies a structural change, registering a snapshot undo that also restores focus.
+    @discardableResult
+    private func perform<R>(_ actionName: String, _ body: (inout WritingDocument) -> R?) -> R? {
+        guard !isReadOnly else { return nil }
+        let before = document
+        let focusBefore = currentFocusTarget
+        guard let result = body(&document) else { return nil }
+        typingGroup = nil
+        registerSnapshotUndo(document: before, focus: focusBefore, actionName: actionName)
+        return result
+    }
+
+    private func registerSnapshotUndo(document state: WritingDocument, focus: FocusTarget?, actionName: String) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { store in
+            MainActor.assumeIsolated {
+                store.registerSnapshotUndo(document: store.document, focus: store.currentFocusTarget, actionName: actionName)
+                store.document = state
+                store.typingGroup = nil
+                if let focus, state.location(of: focus.blockID) != nil {
+                    store.requestFocus(focus)
+                } else if let first = state.blocks.first {
+                    store.requestFocus(FocusTarget(blockID: first.id, selection: nil))
+                }
+            }
+        }
+        undoManager.setActionName(actionName)
+    }
+
+    private var currentFocusTarget: FocusTarget? {
+        focusedBlockID.map { FocusTarget(blockID: $0, selection: isEditing ? selection : nil, editing: isEditing) }
+    }
+
+    /// Splits the focused block at the cursor (or at the end when not editing).
+    func splitFocusedBlock() {
+        guard let id = focusedBlockID else { return }
+        split(blockID: id)
+    }
+
+    /// Splits a block at the cursor if it is being edited, else at its end.
+    func split(blockID: UUID, at offset: Int? = nil) {
+        let length = (document.block(id: blockID)?.currentVersion.text as NSString?)?.length ?? 0
+        let cut = offset ?? ((focusedBlockID == blockID && isEditing) ? selection.location : length)
+        let clock = clock
+        guard let result = perform("Split Block", { $0.split(blockID: blockID, at: cut, clock: clock) }) else { return }
+        requestFocus(FocusTarget(blockID: result.newBlockID, selection: NSRange(location: 0, length: 0)))
+    }
+
+    func mergeFocusedWithNext() {
+        guard let id = focusedBlockID else { return }
+        let clock = clock
+        guard let result = perform("Merge Blocks", { $0.mergeWithNext(blockID: id, clock: clock) }) else { return }
+        requestFocus(FocusTarget(blockID: result.blockID, selection: NSRange(location: result.joinOffset, length: 0)))
+    }
+
+    func mergeFocusedWithPrevious() {
+        guard let id = focusedBlockID else { return }
+        let clock = clock
+        guard let result = perform("Merge Blocks", { $0.mergeWithPrevious(blockID: id, clock: clock) }) else { return }
+        requestFocus(FocusTarget(blockID: result.blockID, selection: NSRange(location: result.joinOffset, length: 0)))
+    }
+
+    /// Inserts an empty block into the active list at `index` and focuses it.
+    func insertBlock(at index: Int) {
+        let clock = clock
+        guard let id = perform("New Block", { $0.insertEmptyBlock(at: index, clock: clock) }) else { return }
+        requestFocus(FocusTarget(blockID: id, selection: nil))
+    }
+
+    func insertBlockBelowFocused() {
+        guard let current = focusedBlockID else {
+            insertBlock(at: document.blocks.count)
+            return
+        }
+        let clock = clock
+        guard let id = perform("New Block", { $0.insertEmptyBlock(below: current, clock: clock) }) else { return }
+        requestFocus(FocusTarget(blockID: id, selection: nil))
+    }
+
+    func trashFocusedBlock() {
+        guard let id = focusedBlockID else { return }
+        trash(blockID: id)
+    }
+
+    func trash(blockID: UUID) {
+        guard let loc = document.location(of: blockID) else { return }
+        let editing = isEditing
+        let clock = clock
+        guard perform("Move to Trash", { $0.moveToTrash(blockID: blockID, clock: clock) ? true : nil }) != nil else { return }
+        // Focus the block that took its place, else the one above.
+        let list = loc.list == .active ? document.blocks : document.parked
+        let fallback = list.isEmpty ? document.blocks : list
+        if let next = fallback[safe: min(loc.index, fallback.count - 1)] {
+            focusedBlockID = nil
+            requestFocus(FocusTarget(blockID: next.id, selection: nil, editing: editing))
+        }
+    }
+
+    func moveFocusedBlock(by delta: Int) {
+        guard let id = focusedBlockID else { return }
+        let clock = clock
+        perform(delta < 0 ? "Move Block Up" : "Move Block Down") {
+            $0.moveBlock(blockID: id, by: delta, clock: clock) ? true : nil
+        }
+    }
+
+    /// Drag and drop: move a block so it lands before the block at `offset`.
+    func moveBlock(_ blockID: UUID, toOffset offset: Int) {
+        let clock = clock
+        perform("Move Block") { $0.moveBlock(blockID: blockID, toOffset: offset, clock: clock) ? true : nil }
+    }
+
+    // MARK: - Focus & navigation (SPEC §5.19)
+
+    var canMergeWithNext: Bool {
+        guard let id = focusedBlockID, let loc = document.location(of: id) else { return false }
+        return loc.index + 1 < (loc.list == .active ? document.blocks.count : document.parked.count)
+    }
+
+    var canMergeWithPrevious: Bool {
+        guard let id = focusedBlockID, let loc = document.location(of: id) else { return false }
+        return loc.index > 0
+    }
+
+    /// Focus the previous (-1) or next (+1) block; the cursor lands at the end of its text.
+    /// (Parked blocks join the canvas order in M5.)
+    func focusAdjacentBlock(_ delta: Int, editing: Bool = true) {
+        let all = document.blocks
+        guard !all.isEmpty else { return }
+        guard let id = focusedBlockID, let index = all.firstIndex(where: { $0.id == id }) else {
+            requestFocus(FocusTarget(blockID: (delta > 0 ? all.first : all.last)!.id, selection: nil, editing: editing))
+            return
+        }
+        let target = index + delta
+        guard all.indices.contains(target) else { return }
+        requestFocus(FocusTarget(blockID: all[target].id, selection: nil, editing: editing))
+    }
+
+    /// Focus a block for editing (sidebar click), cursor at the end.
+    func focusBlock(_ blockID: UUID) {
+        requestFocus(FocusTarget(blockID: blockID, selection: nil))
+    }
+
+    /// Esc: leave text editing, keep the block selected.
+    func leaveEditing() {
+        guard let id = focusedBlockID else { return }
+        requestFocus(FocusTarget(blockID: id, selection: nil, editing: false), reveal: false)
+    }
+
+    /// Return on a selected block: back into the text, cursor at the end.
+    func enterEditing() {
+        guard let id = focusedBlockID else { return }
+        requestFocus(FocusTarget(blockID: id, selection: nil, editing: true), reveal: false)
+    }
+
+    func requestFocus(_ target: FocusTarget, reveal: Bool = true) {
+        focusRequest = FocusRequest(target: target, reveal: reveal)
+    }
+
+    /// Reported by the canvas whenever focus actually moves.
+    func focusDidChange(to blockID: UUID?, editing: Bool) {
+        let previous = focusedBlockID
+        if focusedBlockID != blockID { focusedBlockID = blockID }
+        if isEditing != editing { isEditing = editing }
+        if previous != blockID {
+            typingGroup = nil
+            // Empty-content rule (SPEC §5.9): a never-typed-in empty block disappears when
+            // focus leaves it. Not an undo step: the block never held anything.
+            // Focus changes arrive from user events or deferred focus requests, never from
+            // inside a SwiftUI view update, so mutating here is safe.
+            if let previous { document.removeIfPristine(blockID: previous) }
+        }
+    }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}
+
+extension FocusedValues {
+    /// The document store of the key window, for menu commands.
+    @Entry var documentStore: DocumentStore?
 }
