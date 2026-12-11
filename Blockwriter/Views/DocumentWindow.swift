@@ -112,7 +112,6 @@ struct DocumentWindow: View {
         }
         // Paper runs up under the toolbar, like Notes' page (no white title-bar band).
         .background { Color.paper.ignoresSafeArea() }
-        .background { WindowPaper(theme: preferences.themeFamily) }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .animation(.easeInOut(duration: 0.2), value: focusMode)
         .animation(.easeOut(duration: 0.15), value: store.isFindVisible)
@@ -256,32 +255,6 @@ struct ScrollEdgeGlass: View {
                                startPoint: .top, endPoint: .bottom)
             }
             Spacer(minLength: 0)
-        }
-    }
-}
-
-/// Paints the window itself in the paper colour, so the strip under the toolbar is
-/// paper in every layout (sidebar or inspector hidden) and theme.
-struct WindowPaper: NSViewRepresentable {
-    /// Only here so a theme change calls `updateNSView`.
-    let theme: ThemeFamily
-
-    func makeNSView(context: Context) -> NSView { Probe() }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        (view as? Probe)?.apply()
-    }
-
-    final class Probe: NSView {
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            apply()
-        }
-
-        func apply() {
-            guard let window else { return }
-            window.backgroundColor = Theme.paper
-            window.contentView?.needsDisplay = true
         }
     }
 }
