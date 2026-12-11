@@ -22,6 +22,7 @@ struct DocumentWindow: View {
                         .frame(width: Self.sidebarWidth)
                         .transition(.move(edge: .leading))
                     Rectangle().fill(Color.hairline).frame(width: 1)
+                        .ignoresSafeArea(edges: .top)   // panels run up under the toolbar
                 }
                 ZStack {
                     // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
@@ -34,6 +35,7 @@ struct DocumentWindow: View {
                 }
                 if store.showsInspector {
                     Rectangle().fill(Color.hairline).frame(width: 1)
+                        .ignoresSafeArea(edges: .top)   // panels run up under the toolbar
                     InspectorView(store: store)
                         .frame(width: Self.inspectorWidth)
                         .transition(.move(edge: .trailing))
@@ -43,6 +45,8 @@ struct DocumentWindow: View {
         }
         .background(Color.paper)
         .frame(minWidth: 620, minHeight: 420)
+        // No toolbar backdrop: the sidebar and inspector colours reach the top of the window.
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .preferredColorScheme(.light)
         .toolbar {
             ToolbarItem(placement: .navigation) {

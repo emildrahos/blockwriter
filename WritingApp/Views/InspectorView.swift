@@ -31,7 +31,7 @@ struct InspectorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollContentBackground(.hidden)
-        .background(Color.paperSunken)
+        .background { Color.paperSunken.ignoresSafeArea(edges: .top) }   // up under the toolbar
     }
 }
 
