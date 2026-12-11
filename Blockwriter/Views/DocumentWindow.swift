@@ -72,8 +72,11 @@ struct DocumentWindow: View {
             // Frosted paper over the text that scrolls under the toolbar (SPEC §11).
             .overlay {
                 GeometryReader { proxy in
+                    // Invisible at the top of the document; fades in once content scrolls under.
                     ScrollEdgeGlass(toolbarHeight: proxy.safeAreaInsets.top)
                         .ignoresSafeArea(.container, edges: .top)
+                        .opacity(store.contentIsUnderToolbar ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.18), value: store.contentIsUnderToolbar)
                 }
                 .allowsHitTesting(false)
             }
@@ -243,7 +246,7 @@ struct ScrollEdgeGlass: View {
         VStack(spacing: 0) {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
-                Color.paper.opacity(0.55)
+                Color.paper.opacity(0.78)
             }
             .frame(height: total)
             .mask {

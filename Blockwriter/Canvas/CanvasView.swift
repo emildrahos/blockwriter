@@ -5,8 +5,15 @@ import WritingCore
 /// The writing canvas: an AppKit scroll view with one `BlockView` per block,
 /// stacked in a centred column. Positions are recomputed cheaply on each
 /// height change; text is only re-measured for the block that changed.
-final class CanvasScrollView: NSScrollView {
+final class CanvasScrollView: NSScrollView, ReportsScrollUnderToolbar {
     let canvas = CanvasDocumentView()
+    var onScrolledUnderToolbar: ((Bool) -> Void)?
+    var lastReportedUnderToolbar: Bool?
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        reportScrollUnderToolbar()
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -597,6 +604,10 @@ struct CanvasRepresentable: NSViewRepresentable {
     func makeNSView(context: Context) -> CanvasScrollView {
         let view = CanvasScrollView(frame: .zero)
         view.canvas.store = store
+        view.onScrolledUnderToolbar = { [weak store] under in
+            // Outside the SwiftUI update that may be running.
+            DispatchQueue.main.async { store?.canvasIsUnderToolbar = under }
+        }
         return view
     }
 
@@ -659,4 +670,21 @@ final class ShelfHeaderView: NSView {
     override func mouseDown(with event: NSEvent) { onToggle?() }
 
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}
+
+/// Reports whether content has scrolled under the toolbar (offset past the top inset).
+@MainActor
+protocol ReportsScrollUnderToolbar: NSScrollView {
+    var onScrolledUnderToolbar: ((Bool) -> Void)? { get }
+    var lastReportedUnderToolbar: Bool? { get set }
+}
+
+extension ReportsScrollUnderToolbar {
+    func reportScrollUnderToolbar() {
+        let offset = contentView.bounds.minY + contentInsets.top
+        let under = offset > 0.5
+        guard under != lastReportedUnderToolbar else { return }
+        lastReportedUnderToolbar = under
+        onScrolledUnderToolbar?(under)
+    }
 }

@@ -132,6 +132,23 @@ struct SettingsTests {
         #expect(abs(neutral.red - 1) < 0.01 && abs(neutral.blue - 1) < 0.01)   // neutral paper is white
     }
 
+    @Test func canvasReportsContentUnderTheToolbar() async throws {
+        let (store, _) = try await TestSupport.store((1...40).map { "Paragraph \($0) with enough words to fill a line." })
+        let scroll = TestSupport.canvas(for: store, width: 900, height: 400)
+        var reports: [Bool] = []
+        scroll.onScrolledUnderToolbar = { reports.append($0) }
+        scroll.lastReportedUnderToolbar = nil
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentInsets.top))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 120))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 200))          // no repeat while still under
+        scroll.reflectScrolledClipView(scroll.contentView)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentInsets.top))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        #expect(reports == [false, true, false])
+    }
+
     /// Renders the window in every theme and mode, and the Appearance tab, when RENDER=1.
     @Test func renderThemes() async throws {
         guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }

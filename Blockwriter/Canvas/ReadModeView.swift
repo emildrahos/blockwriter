@@ -5,9 +5,16 @@ import WritingCore
 /// Read mode (SPEC §5.13): the final copy as one seamless, non-editable text in
 /// the same typography and centred column as the canvas, Markdown rendered with
 /// the markers hidden. Select All and Copy work; Esc (or ⇧⌘E) leaves.
-final class ReadModeScrollView: NSScrollView, NSTextViewDelegate {
+final class ReadModeScrollView: NSScrollView, NSTextViewDelegate, ReportsScrollUnderToolbar {
     let textView = ReadModeTextView(usingTextLayoutManager: true)
     var onExit: (() -> Void)?
+    var onScrolledUnderToolbar: ((Bool) -> Void)?
+    var lastReportedUnderToolbar: Bool?
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        reportScrollUnderToolbar()
+    }
     private var style = Preferences.shared.textStyle
     private(set) var shownBlocks: [String] = []
 
@@ -117,6 +124,9 @@ struct ReadModeRepresentable: NSViewRepresentable {
     func makeNSView(context: Context) -> ReadModeScrollView {
         let view = ReadModeScrollView(frame: .zero)
         view.onExit = { [weak store] in store?.exitReadMode() }
+        view.onScrolledUnderToolbar = { [weak store] under in
+            DispatchQueue.main.async { store?.readModeIsUnderToolbar = under }
+        }
         return view
     }
 

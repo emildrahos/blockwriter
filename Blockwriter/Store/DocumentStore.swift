@@ -58,6 +58,11 @@ final class DocumentStore: Document {
     var showsInspector = false
     /// The Parked shelf below the active blocks on the canvas (SPEC §4).
     var showsParkedShelf = true
+    /// Whether the canvas / read mode is scrolled so content passes under the toolbar
+    /// (the toolbar glass shows only then). Reported by the scroll views.
+    var canvasIsUnderToolbar = false
+    var readModeIsUnderToolbar = false
+    var contentIsUnderToolbar: Bool { isReadMode ? readModeIsUnderToolbar : canvasIsUnderToolbar }
     /// Read mode (SPEC §5.13): the final copy as one seamless, non-editable text.
     private(set) var isReadMode = false
 
