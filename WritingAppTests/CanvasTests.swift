@@ -85,7 +85,22 @@ struct CanvasTests {
             })
         }
         let keystroke = samples.sorted()[samples.count / 2]
-        print("PERF open 300 blocks: \(open), first statistics: \(firstStats), median keystroke incl. sync + stats: \(keystroke)")
+
+        // Find open with ~7 800 matches ("fox" in every paragraph): typing stays live.
+        store.showFind()
+        store.findQuery = "fox"
+        let findOpen = clock.measure { TestSupport.sync(scroll, store) }
+        window.makeFirstResponder(block.textView)
+        var findSamples: [Duration] = []
+        for _ in 0..<10 {
+            findSamples.append(clock.measure {
+                block.textView.insertText("x", replacementRange: block.textView.selectedRange())
+                TestSupport.sync(scroll, store)
+            })
+        }
+        let findKeystroke = findSamples.sorted()[findSamples.count / 2]
+        print("PERF open 300 blocks: \(open), first statistics: \(firstStats), median keystroke incl. sync + stats: \(keystroke), find open: \(findOpen), keystroke with find: \(findKeystroke)")
+        #expect(findKeystroke < .milliseconds(16))
         #expect(open < .seconds(5))
         #expect(keystroke < .milliseconds(16))
     }

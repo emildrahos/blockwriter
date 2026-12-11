@@ -18,6 +18,12 @@ struct FocusTarget: Equatable {
     var editing: Bool = true
 }
 
+/// A one-shot request for the canvas to scroll a find match into view.
+struct FindReveal: Equatable {
+    let token = UUID()
+    var match: FindMatch
+}
+
 /// A one-shot request for the canvas to move focus. The token makes repeated
 /// requests for the same target distinguishable.
 struct FocusRequest: Equatable {
@@ -456,6 +462,116 @@ final class DocumentStore: Document {
     func toggleHideAllReferences() {
         let hide = !document.settings.hideAllReferences
         perform(hide ? "Hide All References" : "Show All References") { $0.setHideAllReferences(hide) ? true : nil }
+    }
+
+    // MARK: - Bold / italic (SPEC §5.12)
+
+    var canToggleEmphasis: Bool { !isReadOnly && !isReadMode && focusedBlockID != nil && isEditing }
+
+    /// ⌘B / ⌘I: wraps or unwraps the selection in the edited block. One undo step.
+    func toggleEmphasis(_ emphasis: Emphasis) {
+        guard canToggleEmphasis, let id = focusedBlockID, let text = document.block(id: id)?.currentVersion.text else { return }
+        let edit = emphasis.toggle(in: text, selection: selection)
+        guard edit.text != text else { return }
+        let clock = self.clock
+        perform(emphasis == .bold ? "Bold" : "Italic") { $0.setCurrentText(edit.text, blockID: id, clock: clock) ? true : nil }
+        selection = edit.selection
+        requestFocus(FocusTarget(blockID: id, selection: edit.selection, editing: true), reveal: false)
+    }
+
+    // MARK: - Focus mode (SPEC §5.16)
+
+    var isFocusMode: Bool { document.settings.focusMode }
+
+    /// Saved with the document (like Hide All References), so it is an undoable setting.
+    func toggleFocusMode() {
+        let on = !isFocusMode
+        perform(on ? "Focus Mode" : "Exit Focus Mode") { $0.setFocusMode(on) ? true : nil }
+    }
+
+    // MARK: - Find (SPEC §5.17)
+
+    private(set) var isFindVisible = false
+    /// Changes whenever the find field should take keyboard focus (⌘F while open).
+    private(set) var findFieldFocusToken = UUID()
+    var findQuery = "" {
+        didSet { if findQuery != oldValue { findCurrent = nil } }
+    }
+    /// The match Next/Previous last moved to.
+    private(set) var findCurrent: FindMatch?
+    /// One-shot: scroll this match into view.
+    private(set) var findReveal: FindReveal?
+
+    /// Live matches of the query. Recomputed from the document so typing keeps them current;
+    /// only blocks whose text changed are searched again.
+    var findMatches: [FindMatch] {
+        guard isFindVisible, !findQuery.isEmpty else { return [] }
+        let query = findQuery
+        if findCache.query != query { findCache = (query, [:]) }
+        return document.findMatches(query) { block in
+            let text = block.currentVersion.text
+            if let cached = findCache.perBlock[block.id], cached.text == text { return cached.ranges }
+            let ranges = TextSearch.ranges(of: query, in: text)
+            findCache.perBlock[block.id] = (text, ranges)
+            return ranges
+        }
+    }
+
+    @ObservationIgnored private var findCache: (query: String, perBlock: [UUID: (text: String, ranges: [NSRange])]) = ("", [:])
+
+    /// 1-based position of the current match, if it still matches.
+    var findCurrentPosition: Int? {
+        guard let findCurrent else { return nil }
+        return findMatches.firstIndex(of: findCurrent).map { $0 + 1 }
+    }
+
+    func showFind() {
+        guard !isReadMode else { return }
+        if !isFindVisible, isEditing, let id = focusedBlockID,
+           let text = document.block(id: id)?.currentVersion.text as NSString?,
+           selection.length > 0, selection.length <= 100, NSMaxRange(selection) <= text.length {
+            let selected = text.substring(with: selection)
+            if !selected.contains("\n") { findQuery = selected }
+        }
+        isFindVisible = true
+        findFieldFocusToken = UUID()
+    }
+
+    /// Esc / Done: closes the bar; the current match (if any) becomes the text selection.
+    func closeFind() {
+        guard isFindVisible else { return }
+        let current = findCurrentPosition != nil ? findCurrent : nil
+        isFindVisible = false
+        findCurrent = nil
+        if let current {
+            requestFocus(FocusTarget(blockID: current.blockID, selection: current.range, editing: true))
+        } else if let target = currentFocusTarget {
+            requestFocus(target, reveal: false)
+        }
+    }
+
+    func findNext() { stepFind(forward: true) }
+    func findPrevious() { stepFind(forward: false) }
+
+    private func stepFind(forward: Bool) {
+        if !isFindVisible { showFind() }
+        let matches = findMatches
+        guard !matches.isEmpty else { findCurrent = nil; return }
+        let order = Dictionary(uniqueKeysWithValues: (document.blocks + document.parked).enumerated().map { ($1.id, $0) })
+        func key(_ m: FindMatch) -> (Int, Int) { (order[m.blockID] ?? 0, m.range.location) }
+        let target: FindMatch
+        if let current = findCurrent, let i = matches.firstIndex(of: current) {
+            target = matches[(i + (forward ? 1 : -1) + matches.count) % matches.count]
+        } else {
+            // Start from the cursor (or the focused block), wrapping around.
+            let start = (focusedBlockID.flatMap { order[$0] } ?? 0, isEditing ? selection.location : 0)
+            target = forward
+                ? (matches.first { key($0) >= start } ?? matches[0])
+                : (matches.last { key($0) < start } ?? matches[matches.count - 1])
+        }
+        findCurrent = target
+        if target.list == .parked { showsParkedShelf = true }
+        findReveal = FindReveal(match: target)
     }
 
     // MARK: - Focus & navigation (SPEC §5.19)

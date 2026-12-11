@@ -7,6 +7,11 @@ struct DocumentWindow: View {
     let store: DocumentStore
     @Environment(\.undoManager) private var undoManager
     private let preferences = Preferences.shared
+    /// Focus mode: side panels hidden, shown while the pointer is at the window edge.
+    @State private var peekSidebar = false
+    @State private var peekInspector = false
+
+    private var focusMode: Bool { store.isFocusMode }
 
     static let sidebarWidth: CGFloat = 230
     static let inspectorWidth: CGFloat = 260
@@ -17,7 +22,7 @@ struct DocumentWindow: View {
                 ReadOnlyBanner(version: version)
             }
             HStack(spacing: 0) {
-                if store.showsSidebar {
+                if store.showsSidebar && !focusMode {
                     // The hairline belongs to the panel, so it slides with it (no stray line mid-animation).
                     SidebarView(store: store)
                         .frame(width: Self.sidebarWidth)
@@ -33,15 +38,43 @@ struct DocumentWindow: View {
                         ReadModeRepresentable(store: store, style: preferences.textStyle)
                     }
                 }
-                if store.showsInspector {
+                .overlay(alignment: .top) {
+                    if store.isFindVisible && !store.isReadMode {
+                        FindBar(store: store)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .overlay(alignment: .leading) {
+                    if focusMode && store.showsSidebar {
+                        EdgePeek(isShown: $peekSidebar, edge: .leading) {
+                            SidebarView(store: store)
+                                .frame(width: Self.sidebarWidth)
+                                .overlay(alignment: .trailing) { PanelEdge() }
+                        }
+                    }
+                }
+                .overlay(alignment: .trailing) {
+                    if focusMode && store.showsInspector {
+                        EdgePeek(isShown: $peekInspector, edge: .trailing) {
+                            InspectorView(store: store)
+                                .frame(width: Self.inspectorWidth)
+                                .overlay(alignment: .leading) { PanelEdge() }
+                        }
+                    }
+                }
+                if store.showsInspector && !focusMode {
                     InspectorView(store: store)
                         .frame(width: Self.inspectorWidth)
                         .overlay(alignment: .leading) { PanelEdge() }
                         .transition(.move(edge: .trailing))
                 }
             }
-            FooterView(store: store)
+            if !focusMode {
+                FooterView(store: store)
+            }
         }
+        .animation(.easeInOut(duration: 0.2), value: focusMode)
+        .animation(.easeOut(duration: 0.15), value: store.isFindVisible)
         .background(Color.paper)
         .frame(minWidth: 620, minHeight: 420)
         // No toolbar backdrop: the sidebar and inspector colours reach the top of the window.
@@ -63,6 +96,13 @@ struct DocumentWindow: View {
             ToolbarItem(placement: .primaryAction) {
                 VersionToolbarMenu(store: store)
                     .disabled(store.isReadMode)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Toggle(isOn: Binding(get: { store.isFocusMode }, set: { _ in store.toggleFocusMode() })) {
+                    Label("Focus Mode", systemImage: "scope")
+                }
+                .help("Focus Mode (⇧⌘F)")
+                .disabled(store.isReadOnly)
             }
             ToolbarItem(placement: .primaryAction) {
                 Toggle(isOn: Binding(get: { store.isReadMode }, set: { _ in store.toggleReadMode() })) {
@@ -146,6 +186,31 @@ private struct VersionToolbarMenu: View {
         }
         .help("Versions")
         .disabled(block == nil)
+    }
+}
+
+/// Focus mode (SPEC §5.16): a thin hot zone at the window edge; while the pointer is
+/// there (or over the panel it reveals) the panel floats over the canvas.
+private struct EdgePeek<Panel: View>: View {
+    @Binding var isShown: Bool
+    let edge: HorizontalEdge
+    @ViewBuilder var panel: () -> Panel
+
+    var body: some View {
+        Group {
+            if isShown {
+                panel()
+                    .shadow(color: .black.opacity(0.08), radius: 10)
+                    .transition(.move(edge: edge == .leading ? .leading : .trailing))
+                    .onHover { inside in if !inside { withAnimation(.easeInOut(duration: 0.2)) { isShown = false } } }
+            } else {
+                Color.clear
+                    .frame(width: 8)
+                    .contentShape(Rectangle())
+                    .onHover { inside in if inside { withAnimation(.easeInOut(duration: 0.2)) { isShown = true } } }
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 }
 

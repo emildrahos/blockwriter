@@ -48,6 +48,30 @@ struct WritingCommands: Commands {
                 .disabled(store == nil)
         }
 
+        // Edit ▸ Find (SPEC §5.17). Replaces the per-text-view find, spelling and
+        // substitution items (no spell check anywhere, SPEC §5.12).
+        CommandGroup(replacing: .textEditing) {
+            Menu("Find") {
+                Button("Find…") { store?.showFind() }
+                    .keyboardShortcut("f")
+                Button("Find Next") { store?.findNext() }
+                    .keyboardShortcut("g")
+                Button("Find Previous") { store?.findPrevious() }
+                    .keyboardShortcut("g", modifiers: [.shift, .command])
+            }
+            .disabled(store == nil || store?.isReadMode == true)
+        }
+
+        // Format: bold and italic as Markdown markers (SPEC §5.12).
+        CommandGroup(replacing: .textFormatting) {
+            Button("Bold") { store?.toggleEmphasis(.bold) }
+                .keyboardShortcut("b")
+                .disabled(store?.canToggleEmphasis != true)
+            Button("Italic") { store?.toggleEmphasis(.italic) }
+                .keyboardShortcut("i")
+                .disabled(store?.canToggleEmphasis != true)
+        }
+
         CommandGroup(replacing: .sidebar) {
             Button(store?.isReadMode == true ? "Exit Read Mode" : "Read Mode") { store?.toggleReadMode() }
                 .keyboardShortcut("e", modifiers: [.shift, .command])
@@ -69,6 +93,27 @@ struct WritingCommands: Commands {
             }
             .keyboardShortcut("r", modifiers: [.shift, .option, .command])
             .disabled(!canEdit)
+            Divider()
+            Button(store?.isFocusMode == true ? "Exit Focus Mode" : "Focus Mode") { store?.toggleFocusMode() }
+                .keyboardShortcut("f", modifiers: [.shift, .command])
+                .disabled(!canEdit)
+            Toggle("Typewriter Scrolling", isOn: Binding(
+                get: { Preferences.shared.typewriterScrolling },
+                set: { Preferences.shared.typewriterScrolling = $0 }))
+            Divider()
+            Picker("Typeface", selection: Binding(
+                get: { Preferences.shared.typeface },
+                set: { Preferences.shared.typeface = $0 })) {
+                ForEach(Typeface.allCases) { Text($0.displayName).tag($0) }
+            }
+            Button("Bigger") { Preferences.shared.makeTextBigger() }
+                .keyboardShortcut("+")
+                .disabled(!Preferences.shared.canMakeTextBigger)
+            Button("Smaller") { Preferences.shared.makeTextSmaller() }
+                .keyboardShortcut("-")
+                .disabled(!Preferences.shared.canMakeTextSmaller)
+            Button("Actual Size") { Preferences.shared.resetTextSize() }
+                .keyboardShortcut("0")
             Divider()
         }
 

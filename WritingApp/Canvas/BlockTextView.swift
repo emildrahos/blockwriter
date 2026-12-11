@@ -102,6 +102,24 @@ final class BlockTextView: NSTextView {
         return max(ceil(maxY), minimum)
     }
 
+    /// The rect of a UTF-16 range in this view's coordinates (a caret-sized rect for an
+    /// empty range), or `nil` if it can't be laid out.
+    func rect(for range: NSRange) -> NSRect? {
+        guard let layout = textLayoutManager, let content = layout.textContentManager,
+              let textRange = content.textRange(for: range) else { return nil }
+        layout.ensureLayout(for: textRange)
+        var result: NSRect?
+        layout.enumerateTextSegments(in: textRange, type: range.length == 0 ? .selection : .standard,
+                                     options: range.length == 0 ? [] : [.rangeNotRequired]) { _, frame, _, _ in
+            result = result.map { $0.union(frame) } ?? frame
+            return true
+        }
+        guard var rect = result else { return nil }
+        if rect.height < 1 { rect.size.height = font?.boundingRectForFont.height ?? 16 }
+        let origin = textContainerOrigin
+        return rect.offsetBy(dx: origin.x, dy: origin.y)
+    }
+
     // MARK: Plain-text paste
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
@@ -135,5 +153,14 @@ final class BlockTextView: NSTextView {
         for case let indicator as NSTextInsertionIndicator in subviews {
             indicator.displayMode = hidden ? .hidden : .automatic
         }
+    }
+}
+
+extension NSTextContentManager {
+    /// The text range for a UTF-16 `NSRange`, or `nil` if it is out of bounds.
+    func textRange(for range: NSRange) -> NSTextRange? {
+        guard let start = location(documentRange.location, offsetBy: range.location),
+              let end = location(start, offsetBy: range.length) else { return nil }
+        return NSTextRange(location: start, end: end)
     }
 }

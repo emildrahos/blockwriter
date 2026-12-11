@@ -133,9 +133,46 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         didSet { if isParked != oldValue { updateDimming() } }
     }
 
-    private func updateDimming() {
-        let alpha: CGFloat = (isParked && focusState == .none) ? 0.6 : 1
-        if alphaValue != alpha { alphaValue = alpha }
+    /// Focus mode dims every block but the focused one (SPEC §5.16).
+    var isDimmedByFocusMode = false {
+        didSet { if isDimmedByFocusMode != oldValue { updateDimming(animated: true) } }
+    }
+
+    static let focusModeAlpha: CGFloat = 0.3
+
+    private func updateDimming(animated: Bool = false) {
+        let alpha: CGFloat = isDimmedByFocusMode ? Self.focusModeAlpha : (isParked && focusState == .none) ? 0.6 : 1
+        guard alphaValue != alpha else { return }
+        if animated, window?.isVisible == true {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.25
+                animator().alphaValue = alpha
+            }
+        } else {
+            alphaValue = alpha
+        }
+    }
+
+    // MARK: Find highlights (SPEC §5.17)
+
+    private var appliedHighlights: (ranges: [NSRange], current: NSRange?, text: String) = ([], nil, "")
+
+    /// Marks find matches with a background (rendering attributes: not part of the text).
+    func setFindHighlights(_ ranges: [NSRange], current: NSRange?) {
+        let text = lastText                      // the model text; reading textView.string copies
+        guard ranges != appliedHighlights.ranges || current != appliedHighlights.current
+                || (!ranges.isEmpty && text != appliedHighlights.text) else { return }
+        let hadAny = !appliedHighlights.ranges.isEmpty
+        appliedHighlights = (ranges, current, ranges.isEmpty ? "" : text)
+        guard hadAny || !ranges.isEmpty else { return }
+        guard let layout = textView.textLayoutManager, let content = layout.textContentManager else { return }
+        if hadAny { layout.removeRenderingAttribute(.backgroundColor, for: layout.documentRange) }
+        let length = (text as NSString).length
+        for range in ranges where NSMaxRange(range) <= length {
+            guard let textRange = content.textRange(for: range) else { continue }
+            let color = range == current ? Theme.findCurrent : Theme.findMatch
+            layout.addRenderingAttribute(.backgroundColor, value: color, for: textRange)
+        }
     }
 
     override var isFlipped: Bool { true }

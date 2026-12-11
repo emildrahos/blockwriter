@@ -66,6 +66,13 @@ final class Preferences {
     }
 
     var textStyle: TextStyle { TextStyle(typeface: typeface, size: textSize) }
+
+    /// ⌘+ / ⌘− / ⌘0 (SPEC §6): 1 pt steps within 12–24 pt.
+    func makeTextBigger() { textSize = min(textSize + 1, Self.maxTextSize) }
+    func makeTextSmaller() { textSize = max(textSize - 1, Self.minTextSize) }
+    func resetTextSize() { textSize = Self.defaultTextSize }
+    var canMakeTextBigger: Bool { textSize < Self.maxTextSize }
+    var canMakeTextSmaller: Bool { textSize > Self.minTextSize }
 }
 
 /// Everything the editor needs to lay out body text. Value type so the

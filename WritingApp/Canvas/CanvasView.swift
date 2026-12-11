@@ -41,6 +41,14 @@ struct CanvasState {
     /// The Parked shelf (SPEC §4): shown below the active blocks, behind a divider.
     var parked: [Block] = []
     var showsParked: Bool = true
+    /// Focus mode (SPEC §5.16): every block but the focused one dimmed.
+    var focusMode: Bool = false
+    /// Typewriter scrolling: the cursor line stays vertically centred.
+    var typewriter: Bool = false
+    /// Find (SPEC §5.17): live matches, the current one, and a one-shot scroll request.
+    var findMatches: [FindMatch] = []
+    var findCurrent: FindMatch?
+    var findReveal: FindReveal?
 }
 
 final class CanvasDocumentView: NSView, BlockViewDelegate {
@@ -154,8 +162,33 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         }
 
         focusedBlockID = state.focusedBlockID
+        let dimOthers = state.focusMode && state.focusedBlockID != nil
         for view in blockViews {
             view.focusState = view.blockID == state.focusedBlockID ? (state.isEditing ? .editing : .selected) : .none
+            // The block holding the current find match stays readable too.
+            view.isDimmedByFocusMode = dimOthers && view.blockID != state.focusedBlockID
+                && view.blockID != state.findCurrent?.blockID
+        }
+        shelfHeader.alphaValue = dimOthers ? BlockView.focusModeAlpha : 1
+        focusMode = state.focusMode
+        if focusMode { plusButton.isHidden = true }
+
+        // Find highlights.
+        var highlights: [UUID: [NSRange]] = [:]
+        for match in state.findMatches { highlights[match.blockID, default: []].append(match.range) }
+        for view in blockViews {
+            let current = state.findCurrent?.blockID == view.blockID ? state.findCurrent?.range : nil
+            view.setFindHighlights(highlights[view.blockID] ?? [], current: current)
+        }
+        if let reveal = state.findReveal, reveal.token != lastFindRevealToken {
+            lastFindRevealToken = reveal.token
+            DispatchQueue.main.async { [weak self] in self?.reveal(reveal.match) }
+        }
+
+        if state.typewriter != typewriter {
+            typewriter = state.typewriter
+            relayout()
+            if typewriter { centerCaret() }
         }
 
         // Reordering animates; insertions and removals snap.
@@ -189,7 +222,9 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         // Centre the text column; the gutter hangs into the left margin.
         let x = ((width - column) / 2 - BlockView.horizontalPadding - BlockView.gutter).rounded()
 
-        var y = Self.topMargin
+        // Typewriter scrolling needs room to centre the first and last lines.
+        let typewriterInset = typewriter ? max(0, scrollView.contentSize.height / 2 - style.lineHeight) : 0
+        var y = max(Self.topMargin, typewriterInset)
         var frames: [(BlockView, NSRect)] = []
         for (i, view) in blockViews.enumerated() {
             if i == activeCount { y = layoutShelfHeader(at: y, x: x, width: blockWidth) }
@@ -198,7 +233,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             y += height + Self.blockSpacing
         }
         if blockViews.count == activeCount { y = layoutShelfHeader(at: y, x: x, width: blockWidth) }
-        let total = max(y + Self.bottomMargin, scrollView.contentSize.height)
+        let total = max(y + max(Self.bottomMargin, typewriterInset), scrollView.contentSize.height)
         let size = NSSize(width: width, height: total)
         if frame.size != size { setFrameSize(size) }
 
@@ -315,6 +350,45 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     func blockSelectionDidChange(_ block: BlockView) {
         guard block.blockID == focusedBlockID || block.textView.window?.firstResponder === block.textView else { return }
         store?.selection = block.textView.selectedRange()
+        if typewriter {
+            // After the edit's re-measure and relayout.
+            DispatchQueue.main.async { [weak self] in self?.centerCaret() }
+        }
+    }
+
+    // MARK: - Typewriter scrolling & find (SPEC §5.16, §5.17)
+
+    private var typewriter = false
+    private var focusMode = false
+    private var lastFindRevealToken: UUID?
+
+    /// Scrolls so the line with the cursor sits in the middle of the visible area.
+    func centerCaret() {
+        guard typewriter, let window, let textView = window.firstResponder as? BlockTextView,
+              textView.isDescendant(of: self),
+              let rect = textView.rect(for: textView.selectedRange()),
+              let clip = enclosingScrollView?.contentView else { return }
+        let caret = convert(rect, from: textView)
+        let visible = clip.bounds
+        let originY = (caret.midY - visible.height / 2).rounded()
+        let maxY = max(0, frame.height - visible.height)
+        let target = min(max(0, originY), maxY)
+        guard abs(target - visible.origin.y) >= 1 else { return }
+        clip.setBoundsOrigin(NSPoint(x: visible.origin.x, y: target))
+        enclosingScrollView?.reflectScrolledClipView(clip)
+    }
+
+    /// Scrolls a find match into view, roughly centred.
+    private func reveal(_ match: FindMatch) {
+        guard let view = viewsByID[match.blockID], let clip = enclosingScrollView?.contentView else { return }
+        relayout()
+        let rect = view.textView.rect(for: match.range).map { convert($0, from: view.textView) } ?? view.frame
+        let visible = clip.bounds
+        guard !visible.insetBy(dx: 0, dy: 40).contains(rect) else { return }
+        let maxY = max(0, frame.height - visible.height)
+        let target = min(max(0, (rect.midY - visible.height / 2).rounded()), maxY)
+        clip.setBoundsOrigin(NSPoint(x: visible.origin.x, y: target))
+        enclosingScrollView?.reflectScrolledClipView(clip)
     }
 
     func blockDidBeginEditing(_ block: BlockView) {
@@ -389,7 +463,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     /// The insertion index for a point in a gap between blocks (or just after the last one).
     private func gapIndex(at point: NSPoint) -> Int? {
         let active = Array(activeViews)
-        guard editable, !active.isEmpty else { return nil }
+        guard editable, !focusMode, !active.isEmpty else { return nil }
         let slack: CGFloat = 5
         for i in 1..<max(active.count, 1) where i < active.count {
             let top = active[i - 1].frame.maxY - slack
@@ -497,7 +571,12 @@ struct CanvasRepresentable: NSViewRepresentable {
             editable: !store.isReadOnly,
             hideAllReferences: store.document.settings.hideAllReferences,
             parked: store.document.parked,
-            showsParked: store.showsParkedShelf
+            showsParked: store.showsParkedShelf,
+            focusMode: store.isFocusMode,
+            typewriter: Preferences.shared.typewriterScrolling,
+            findMatches: store.findMatches,
+            findCurrent: store.findCurrent,
+            findReveal: store.findReveal
         ))
     }
 }

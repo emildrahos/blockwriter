@@ -19,6 +19,9 @@ enum Theme {
     static let hairline = NSColor(hex: 0xE8E0D2)
     static let accent = NSColor(hex: 0xB0703F)
     static let selection = NSColor(hex: 0xEBDCC6)
+    /// Find (SPEC §5.17): every match, and the current one.
+    static let findMatch = NSColor(hex: 0xF2E3B8)
+    static let findCurrent = NSColor(hex: 0xE9C46A)
 
     static func label(_ label: BlockLabel) -> NSColor {
         switch label {
