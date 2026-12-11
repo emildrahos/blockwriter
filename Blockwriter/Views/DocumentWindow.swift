@@ -67,6 +67,8 @@ struct DocumentWindow: View {
                     ReadModeRepresentable(store: store, style: preferences.textStyle)
                 }
             }
+            // Soft top edge: text fades out as it scrolls under the toolbar, like Notes.
+            .overlay(alignment: .top) { ScrollEdgeFade() }
             .overlay(alignment: .top) {
                 if store.isFindVisible && !store.isReadMode {
                     FindBar(store: store)
@@ -218,5 +220,19 @@ private struct ReadOnlyBanner: View {
             .padding(.vertical, 8)
             .background(Color.paperSunken)
             .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+    }
+}
+
+/// A paper-coloured gradient over the top of the editing area (never hit-tested).
+struct ScrollEdgeFade: View {
+    static let height: CGFloat = 28
+
+    var body: some View {
+        LinearGradient(stops: [.init(color: .paper, location: 0),
+                               .init(color: .paper.opacity(0.85), location: 0.3),
+                               .init(color: .paper.opacity(0), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: Self.height)
+            .allowsHitTesting(false)
     }
 }
