@@ -15,18 +15,23 @@ enum Typeface: String, CaseIterable, Identifiable {
         }
     }
 
-    func font(size: CGFloat) -> NSFont {
+    /// Body text weight: light, so long text reads calmly (SPEC §11).
+    static let bodyWeight: NSFont.Weight = .light
+    /// Weight for `**bold**`.
+    static let boldWeight: NSFont.Weight = .semibold
+
+    func font(size: CGFloat, weight: NSFont.Weight = Typeface.bodyWeight) -> NSFont {
         switch self {
         case .serif:
-            let base = NSFont.systemFont(ofSize: size)
+            let base = NSFont.systemFont(ofSize: size, weight: weight)
             if let serif = base.fontDescriptor.withDesign(.serif) {
                 return NSFont(descriptor: serif, size: size) ?? base
             }
             return base
         case .sans:
-            return NSFont.systemFont(ofSize: size)
+            return NSFont.systemFont(ofSize: size, weight: weight)
         case .mono:
-            return NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+            return NSFont.monospacedSystemFont(ofSize: size, weight: weight)
         }
     }
 }
@@ -36,9 +41,9 @@ enum Typeface: String, CaseIterable, Identifiable {
 final class Preferences {
     static let shared = Preferences()
 
-    static let minTextSize: CGFloat = 14
+    static let minTextSize: CGFloat = 12
     static let maxTextSize: CGFloat = 24
-    static let defaultTextSize: CGFloat = 18
+    static let defaultTextSize: CGFloat = 15
 
     var typeface: Typeface {
         didSet { UserDefaults.standard.set(typeface.rawValue, forKey: "typeface") }
@@ -70,9 +75,9 @@ struct TextStyle: Equatable {
     let size: CGFloat
 
     var font: NSFont { typeface.font(size: size) }
-    var boldFont: NSFont { font.withTraits(.bold) }
+    var boldFont: NSFont { typeface.font(size: size, weight: Typeface.boldWeight) }
     var italicFont: NSFont { font.withTraits(.italic) }
-    var boldItalicFont: NSFont { font.withTraits([.bold, .italic]) }
+    var boldItalicFont: NSFont { boldFont.withTraits(.italic) }
 
     /// About 1.5× the font size (SPEC §6).
     var lineHeight: CGFloat { (size * 1.5).rounded() }

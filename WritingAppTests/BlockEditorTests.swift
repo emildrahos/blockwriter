@@ -6,7 +6,7 @@ import WritingCore
 @Suite("Block editor")
 @MainActor
 struct BlockEditorTests {
-    let style = TextStyle(typeface: .sans, size: 18)
+    let style = TextStyle(typeface: .sans, size: 15)
 
     func makeCanvas(_ texts: [String], width: CGFloat = 900) -> CanvasScrollView {
         let clock = ManualClock()
@@ -69,7 +69,9 @@ struct BlockEditorTests {
         let scroll = makeCanvas(["text"], width: 1400)
         let view = scroll.canvas.blockViews[0]
         #expect(abs(view.textView.convert(view.textView.bounds, to: scroll.canvas).midX - scroll.contentSize.width / 2) <= 1)
-        #expect((480...720).contains(view.textView.frame.width))
+        // About 66 average characters of the body font, whatever the size.
+        let avg = style.font.pointSize * 0.5
+        #expect((avg * 55...avg * 80).contains(view.textView.frame.width))
     }
 
     /// Renders the canvas to a PNG for visual inspection when RENDER=1.

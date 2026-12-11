@@ -327,7 +327,7 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
   - **Serif:** New York
   - **Sans:** SF Pro (default; see §11)
   - **Mono:** SF Mono (typewriter feel)
-- Size adjustable with ⌘+ / ⌘− from 14 to 24 pt (default 18). Line height about 1.5×. Column max width about 66 characters, centred.
+- Size adjustable with ⌘+ / ⌘− from 12 to 24 pt (default 15; see §11). Body weight Light, bold Semibold. Line height about 1.5×. Column max width about 66 characters, centred.
 - UI chrome (sidebar, footer, inspector) uses SF Pro at small sizes in `inkSecondary`.
 
 ### Chrome & motion
@@ -510,3 +510,4 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - Typing undo is owned by the store (text views have `allowsUndo = false`); structural undo uses document snapshots.
 - **Block backgrounds** (user request, replaces the tint + left rule): every block has a warm background (`blockFill` `#F3EDE2`); the block holding the cursor is white (`activeBlockFill`) with a 1 pt light outline (`activeBlockStroke` `#E2D8C7`) all around; a selected block without a cursor (after Esc) is white with a faint accent outline. No left rule.
 - **Default typeface is Sans (SF Pro, the regular macOS system font)** instead of Serif (user request). Serif and Mono remain selectable.
+- **Body text size and weight** (user request: too big, too heavy): default size 15 pt (was 18), range 12–24 pt (was 14–24); body weight Light, `**bold**` rendered Semibold.
