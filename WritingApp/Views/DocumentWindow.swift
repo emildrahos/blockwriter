@@ -29,19 +29,22 @@ struct DocumentWindow: View {
                         .overlay(alignment: .trailing) { PanelEdge() }
                         .transition(.move(edge: .leading))
                 }
-                ZStack {
-                    // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
-                    CanvasRepresentable(store: store, style: preferences.textStyle)
-                        .opacity(store.isReadMode ? 0 : 1)
-                        .allowsHitTesting(!store.isReadMode)
-                    if store.isReadMode {
-                        ReadModeRepresentable(store: store, style: preferences.textStyle)
+                VStack(spacing: 0) {
+                    EditorBar(store: store)
+                    ZStack {
+                        // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
+                        CanvasRepresentable(store: store, style: preferences.textStyle)
+                            .opacity(store.isReadMode ? 0 : 1)
+                            .allowsHitTesting(!store.isReadMode)
+                        if store.isReadMode {
+                            ReadModeRepresentable(store: store, style: preferences.textStyle)
+                        }
                     }
-                }
-                .overlay(alignment: .top) {
-                    if store.isFindVisible && !store.isReadMode {
-                        FindBar(store: store)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                    .overlay(alignment: .top) {
+                        if store.isFindVisible && !store.isReadMode {
+                            FindBar(store: store)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
                     }
                 }
                 .overlay(alignment: .leading) {
@@ -89,35 +92,6 @@ struct DocumentWindow: View {
                 }
                 .help("Toggle Sidebar (⌃⌘S)")
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                BlockToolbar(store: store)
-                    .disabled(store.isReadMode)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                VersionToolbarMenu(store: store)
-                    .disabled(store.isReadMode)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Toggle(isOn: Binding(get: { store.isFocusMode }, set: { _ in store.toggleFocusMode() })) {
-                    Label("Focus Mode", systemImage: "scope")
-                }
-                .help("Focus Mode (⇧⌘F)")
-                .disabled(store.isReadOnly)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Toggle(isOn: Binding(get: { store.isReadMode }, set: { _ in store.toggleReadMode() })) {
-                    Label("Read Mode", systemImage: "book")
-                }
-                .help("Read Mode (⇧⌘E)")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { store.showsInspector.toggle() }
-                } label: {
-                    Label("Inspector", systemImage: "sidebar.right")
-                }
-                .help("Toggle Inspector (⌥⌘I)")
-            }
         }
         .focusedSceneValue(\.documentStore, store)
         .onAppear { store.undoManager = undoManager }
@@ -129,38 +103,86 @@ struct DocumentWindow: View {
     }
 }
 
-/// Block actions in the window toolbar (SPEC §11). Each mirrors a Block menu item;
-/// toolbar buttons don't take focus, so the cursor position in the block is kept.
-private struct BlockToolbar: View {
+/// The action bar at the top of the editing area (SPEC §11): block actions, versions,
+/// and view toggles. Each mirrors a menu item. Its buttons never take keyboard focus,
+/// so the cursor position in the block is kept.
+private struct EditorBar: View {
     let store: DocumentStore
+    @State private var isHovered = false
 
-    private var canEdit: Bool { !store.isReadOnly }
+    private var canEdit: Bool { !store.isReadOnly && !store.isReadMode }
     private var hasFocus: Bool { canEdit && store.focusedBlockID != nil }
 
     var body: some View {
-        Button { store.insertBlockBelowFocused() } label: {
-            Label("New Block", systemImage: "plus.rectangle")
+        HStack(spacing: 2) {
+            Spacer(minLength: 0)
+            BarButton("New Block Below", systemImage: "plus.rectangle") { store.insertBlockBelowFocused() }
+                .disabled(!canEdit)
+            BarButton("Split Block at Cursor (⌘↩)", systemImage: "scissors") { store.splitFocusedBlock() }
+                .disabled(!hasFocus)
+            BarButton("Merge with Next Block (⇧⌘J)", systemImage: "arrow.down.and.line.horizontal.and.arrow.up") {
+                store.mergeFocusedWithNext()
+            }
+            .disabled(!hasFocus || !store.canMergeWithNext)
+            BarButton("Move Block to Trash (⇧⌘⌫)", systemImage: "trash") { store.trashFocusedBlock() }
+                .disabled(!hasFocus)
+            BarDivider()
+            VersionToolbarMenu(store: store)
+                .disabled(store.isReadMode)
+            BarDivider()
+            BarButton("Focus Mode (⇧⌘F)", systemImage: "scope", isOn: store.isFocusMode) { store.toggleFocusMode() }
+                .disabled(store.isReadOnly)
+            BarButton("Read Mode (⇧⌘E)", systemImage: "book", isOn: store.isReadMode) { store.toggleReadMode() }
+            BarButton("Inspector (⌥⌘I)", systemImage: "sidebar.right", isOn: store.showsInspector) {
+                withAnimation(.easeInOut(duration: 0.2)) { store.showsInspector.toggle() }
+            }
         }
-        .help("New Block Below")
-        .disabled(!canEdit)
+        .padding(.horizontal, 12)
+        .frame(height: 38)
+        // Quiet in focus mode until the pointer comes near.
+        .opacity(store.isFocusMode && !isHovered ? 0.3 : 1)
+        .animation(.easeInOut(duration: 0.2), value: isHovered)
+        .onHover { isHovered = $0 }
+    }
+}
 
-        Button { store.splitFocusedBlock() } label: {
-            Label("Split", systemImage: "scissors")
-        }
-        .help("Split Block at Cursor (⌘↩)")
-        .disabled(!hasFocus)
+private struct BarButton: View {
+    let help: String
+    let systemImage: String
+    var isOn = false
+    let action: () -> Void
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
 
-        Button { store.mergeFocusedWithNext() } label: {
-            Label("Merge", systemImage: "arrow.down.and.line.horizontal.and.arrow.up")
-        }
-        .help("Merge with Next Block (⇧⌘J)")
-        .disabled(!hasFocus || !store.canMergeWithNext)
+    init(_ help: String, systemImage: String, isOn: Bool = false, action: @escaping () -> Void) {
+        self.help = help
+        self.systemImage = systemImage
+        self.isOn = isOn
+        self.action = action
+    }
 
-        Button { store.trashFocusedBlock() } label: {
-            Label("Move to Trash", systemImage: "trash")
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 14))
+                .frame(width: 30, height: 26)
+                .foregroundStyle(isOn ? Color.ink : Color.inkSecondary)
+                .background(RoundedRectangle(cornerRadius: 6)
+                    .fill(isOn ? Color.hairline : (isHovered && isEnabled ? Color.hairline.opacity(0.6) : .clear)))
+                .contentShape(Rectangle())
         }
-        .help("Move Block to Trash (⇧⌘⌫)")
-        .disabled(!hasFocus)
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.35)
+        .focusable(false)
+        .help(help)
+        .accessibilityLabel(help)
+        .onHover { isHovered = $0 }
+    }
+}
+
+private struct BarDivider: View {
+    var body: some View {
+        Rectangle().fill(Color.hairline).frame(width: 1, height: 16).padding(.horizontal, 6)
     }
 }
 
@@ -182,8 +204,14 @@ private struct VersionToolbarMenu: View {
             Button("Next Version") { store.switchFocusedVersion(by: 1) }
                 .disabled(block == nil || !store.canSwitchFocusedVersion(by: 1))
         } label: {
-            Label("Versions", systemImage: "square.stack")
+            Image(systemName: "square.stack")
+                .font(.system(size: 14))
+                .foregroundStyle(Color.inkSecondary)
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.visible)
+        .fixedSize()
+        .padding(.horizontal, 4)
         .help("Versions")
         .disabled(block == nil)
     }
