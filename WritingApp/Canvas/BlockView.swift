@@ -63,6 +63,8 @@ protocol BlockViewDelegate: AnyObject {
     func blockRequestsLeaveEditing(_ block: BlockView)
     /// A click in the block's padding (not on its text): edit it, cursor at the end.
     func blockRequestsFocus(_ block: BlockView)
+    /// Select the block without editing it (first click on an unfocused block).
+    func blockRequestsSelection(_ block: BlockView)
     /// The version control's arrows.
     func blockRequestsVersionStep(_ block: BlockView, by delta: Int)
     /// The menu behind the version control's number.
@@ -153,6 +155,11 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         textView.isEditable = editable
         textView.typingAttributes = style.baseAttributes
         textView.string = text
+        textView.interceptsClick = { [weak self] in
+            guard let self, self.focusState == .none else { return false }
+            self.delegate?.blockRequestsSelection(self)
+            return true
+        }
         textView.onFocusChange = { [weak self] focused in
             guard let self, focused else { return }
             self.delegate?.blockDidBeginEditing(self)
@@ -317,11 +324,15 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         hoverArea = area
     }
 
-    /// Clicks in the block's padding edit the block; clicks in the margins fall through
-    /// to the canvas, which clears the focus.
+    /// A click in the block's padding selects an unfocused block and edits a focused one;
+    /// clicks in the margins fall through to the canvas, which clears the focus.
     override func mouseDown(with event: NSEvent) {
         if blockArea.contains(convert(event.locationInWindow, from: nil)) {
-            delegate?.blockRequestsFocus(self)
+            if focusState == .none {
+                delegate?.blockRequestsSelection(self)
+            } else {
+                delegate?.blockRequestsFocus(self)
+            }
         } else {
             super.mouseDown(with: event)
         }

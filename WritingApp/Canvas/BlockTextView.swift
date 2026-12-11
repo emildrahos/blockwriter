@@ -5,6 +5,14 @@ import AppKit
 /// by the store (SPEC §11).
 final class BlockTextView: NSTextView {
     var onFocusChange: ((Bool) -> Void)?
+    /// Asked on mouse down; returning true swallows the click (the first click on an
+    /// unfocused block only selects it, SPEC §11).
+    var interceptsClick: (() -> Bool)?
+
+    override func mouseDown(with event: NSEvent) {
+        if interceptsClick?() == true { return }
+        super.mouseDown(with: event)
+    }
 
     static func make() -> BlockTextView {
         let view = BlockTextView(usingTextLayoutManager: true)

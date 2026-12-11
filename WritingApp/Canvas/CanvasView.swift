@@ -338,6 +338,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         apply(FocusRequest(target: FocusTarget(blockID: block.blockID, selection: nil), reveal: false))
     }
 
+    func blockRequestsSelection(_ block: BlockView) {
+        apply(FocusRequest(target: FocusTarget(blockID: block.blockID, selection: nil, editing: false), reveal: false))
+    }
+
     func blockRequestsLeaveEditing(_ block: BlockView) {
         store?.leaveEditing()
     }

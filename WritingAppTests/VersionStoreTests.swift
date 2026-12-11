@@ -155,6 +155,39 @@ struct VersionCanvasTests {
         #expect(scroll.canvas.blockViews.allSatisfy { $0.focusState == .none })
     }
 
+    @Test func firstClickSelectsSecondClickEdits() async throws {
+        let (store, _) = try await TestSupport.store(["One", "Two"])
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        scroll.canvas.clearFocus()
+        TestSupport.sync(scroll, store)
+        let view = scroll.canvas.blockViews[1]
+        let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        let click = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+                                                    timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                                    eventNumber: 0, clickCount: 1, pressure: 1))
+        // First click on the text of an unfocused block: selected, no cursor.
+        view.textView.mouseDown(with: click)
+        #expect(store.focusedBlockID == view.blockID && !store.isEditing)
+        #expect(window.firstResponder === scroll.canvas)
+        TestSupport.sync(scroll, store)
+        #expect(view.focusState == .selected)
+        // Second click (in the padding of the now-selected block): editing.
+        view.mouseDown(with: click)
+        #expect(store.isEditing && window.firstResponder === view.textView)
+    }
+
+    @Test func sidebarClickSelectsThenEdits() async throws {
+        let (store, _) = try await TestSupport.store(["One", "Two"])
+        let id = store.document.blocks[1].id
+        store.focusBlock(id)
+        #expect(store.focusRequest?.target.blockID == id && store.focusRequest?.target.editing == false)
+        store.focusDidChange(to: id, editing: false)
+        store.focusBlock(id)
+        #expect(store.focusRequest?.target.editing == true)
+    }
+
     @Test func selectionIsClearedWhenABlockLosesFocus() async throws {
         let (store, _) = try await TestSupport.store(["One two", "Three"])
         let scroll = TestSupport.canvas(for: store)

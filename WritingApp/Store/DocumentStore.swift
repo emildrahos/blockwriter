@@ -488,10 +488,11 @@ final class DocumentStore: Document {
         requestFocus(FocusTarget(blockID: all[target].id, selection: nil, editing: editing))
     }
 
-    /// Focus a block for editing (sidebar click), cursor at the end.
+    /// Sidebar click: selects an unfocused block (no cursor); a click on the focused
+    /// block edits it, cursor at the end (SPEC §11).
     func focusBlock(_ blockID: UUID) {
         if document.location(of: blockID)?.list == .parked { showsParkedShelf = true }
-        requestFocus(FocusTarget(blockID: blockID, selection: nil))
+        requestFocus(FocusTarget(blockID: blockID, selection: nil, editing: focusedBlockID == blockID))
     }
 
     /// Esc: leave text editing, keep the block selected.
