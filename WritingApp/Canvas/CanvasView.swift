@@ -38,12 +38,21 @@ struct CanvasState {
     var style: TextStyle
     var editable: Bool
     var hideAllReferences: Bool = false
+    /// The Parked shelf (SPEC §4): shown below the active blocks, behind a divider.
+    var parked: [Block] = []
+    var showsParked: Bool = true
 }
 
 final class CanvasDocumentView: NSView, BlockViewDelegate {
     weak var store: DocumentStore?
 
+    /// Every block view on the canvas: active blocks, then parked ones (when the shelf is open).
     private(set) var blockViews: [BlockView] = []
+    /// How many of `blockViews` are active (the rest are parked).
+    private(set) var activeCount = 0
+    var activeViews: ArraySlice<BlockView> { blockViews[..<activeCount] }
+    var parkedViews: ArraySlice<BlockView> { blockViews[activeCount...] }
+    let shelfHeader = ShelfHeaderView()
     private var viewsByID: [UUID: BlockView] = [:]
     private var style = Preferences.shared.textStyle
     private var editable = true
@@ -52,7 +61,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     private var didInitialFocus = false
 
     private let dropIndicator = NSView()
-    private var dropIndex: Int?
+    private var dropTargetValue: (list: BlockList, index: Int)?
     private let plusButton = NSButton()
     private var plusIndex: Int?
     private var hoverArea: NSTrackingArea?
@@ -61,6 +70,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     static let blockSpacing: CGFloat = 14
     static let topMargin: CGFloat = 48
     static let bottomMargin: CGFloat = 160
+    static let shelfGap: CGFloat = 28
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
@@ -86,6 +96,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         plusButton.refusesFirstResponder = true
         plusButton.isHidden = true
         addSubview(plusButton)
+
+        shelfHeader.isHidden = true
+        shelfHeader.onToggle = { [weak self] in self?.store?.showsParkedShelf.toggle() }
+        addSubview(shelfHeader)
     }
 
     @available(*, unavailable)
@@ -102,22 +116,28 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         let oldOrder = blockViews.map(\.blockID)
         var remaining = viewsByID
         var ordered: [BlockView] = []
-        ordered.reserveCapacity(state.blocks.count)
-        for block in state.blocks {
+        ordered.reserveCapacity(state.blocks.count + state.parked.count)
+        let shownParked = state.showsParked ? state.parked : []
+        for (block, isParked) in state.blocks.map({ ($0, false) }) + shownParked.map({ ($0, true) }) {
             // The reference shows only while the block is being edited (SPEC §11).
             let editingThis = state.isEditing && block.id == state.focusedBlockID
             let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences || !editingThis)
-            if let view = remaining.removeValue(forKey: block.id) {
+            let view: BlockView
+            if let existing = remaining.removeValue(forKey: block.id) {
+                view = existing
                 view.setPresentation(presentation)
-                ordered.append(view)
             } else {
-                let view = BlockView(blockID: block.id, presentation: presentation, style: state.style, editable: state.editable)
+                view = BlockView(blockID: block.id, presentation: presentation, style: state.style, editable: state.editable)
                 view.delegate = self
                 addSubview(view, positioned: .below, relativeTo: dropIndicator)
                 viewsByID[block.id] = view
-                ordered.append(view)
             }
+            view.isParked = isParked
+            ordered.append(view)
         }
+        activeCount = state.blocks.count
+        shelfHeader.update(count: state.parked.count, expanded: state.showsParked)
+        shelfHeader.isHidden = state.parked.isEmpty
         for (id, view) in remaining {
             view.removeFromSuperview()
             viewsByID[id] = nil
@@ -171,11 +191,13 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
         var y = Self.topMargin
         var frames: [(BlockView, NSRect)] = []
-        for view in blockViews {
+        for (i, view) in blockViews.enumerated() {
+            if i == activeCount { y = layoutShelfHeader(at: y, x: x, width: blockWidth) }
             let height = view.layout(columnWidth: column)
             frames.append((view, NSRect(x: x, y: y, width: blockWidth, height: height)))
             y += height + Self.blockSpacing
         }
+        if blockViews.count == activeCount { y = layoutShelfHeader(at: y, x: x, width: blockWidth) }
         let total = max(y + Self.bottomMargin, scrollView.contentSize.height)
         let size = NSSize(width: width, height: total)
         if frame.size != size { setFrameSize(size) }
@@ -189,6 +211,16 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         } else {
             for (view, frame) in frames where view.frame != frame { view.frame = frame }
         }
+    }
+
+    /// Places the "Parked" divider (if there are parked blocks); returns the next y.
+    private func layoutShelfHeader(at y: CGFloat, x: CGFloat, width: CGFloat) -> CGFloat {
+        guard !shelfHeader.isHidden else { return y }
+        let top = y + Self.shelfGap
+        let area = NSRect(x: x + BlockView.gutter, y: top,
+                          width: width - BlockView.gutter - BlockView.trailingGutter, height: ShelfHeaderView.height)
+        if shelfHeader.frame != area { shelfHeader.frame = area }
+        return area.maxY + Self.blockSpacing
     }
 
     // MARK: - Focus
@@ -235,7 +267,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     /// On open, the cursor goes to the end of the last block, ready to continue writing.
     private func focusLastBlockIfNeeded() {
-        guard !didInitialFocus, window != nil, let last = blockViews.last else { return }
+        guard !didInitialFocus, window != nil, let last = activeViews.last else { return }
         didInitialFocus = true
         let request = FocusRequest(target: FocusTarget(blockID: last.blockID, selection: nil), reveal: true)
         DispatchQueue.main.async { [weak self] in self?.apply(request) }
@@ -352,28 +384,30 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     /// The insertion index for a point in a gap between blocks (or just after the last one).
     private func gapIndex(at point: NSPoint) -> Int? {
-        guard editable, !blockViews.isEmpty else { return nil }
+        let active = Array(activeViews)
+        guard editable, !active.isEmpty else { return nil }
         let slack: CGFloat = 5
-        for i in 1..<max(blockViews.count, 1) where i < blockViews.count {
-            let top = blockViews[i - 1].frame.maxY - slack
-            let bottom = blockViews[i].frame.minY + slack
+        for i in 1..<max(active.count, 1) where i < active.count {
+            let top = active[i - 1].frame.maxY - slack
+            let bottom = active[i].frame.minY + slack
             if point.y >= top && point.y <= bottom { return i }
         }
-        let lastBottom = blockViews[blockViews.count - 1].frame.maxY
-        if point.y >= lastBottom - slack && point.y <= lastBottom + 36 { return blockViews.count }
+        let lastBottom = active[active.count - 1].frame.maxY
+        if point.y >= lastBottom - slack && point.y <= lastBottom + 36 { return active.count }
         return nil
     }
 
     private func updatePlusButton(at point: NSPoint) {
-        guard let index = gapIndex(at: point), let first = blockViews.first else {
+        let active = Array(activeViews)
+        guard let index = gapIndex(at: point), let first = active.first else {
             plusIndex = nil
             plusButton.isHidden = true
             return
         }
         plusIndex = index
-        let y = index < blockViews.count
-            ? blockViews[index].frame.minY - Self.blockSpacing / 2
-            : blockViews[index - 1].frame.maxY + Self.blockSpacing / 2 + 4
+        let y = index < active.count
+            ? active[index].frame.minY - Self.blockSpacing / 2
+            : active[index - 1].frame.maxY + Self.blockSpacing / 2 + 4
         plusButton.frame = NSRect(x: first.frame.minX + 6, y: y - 10, width: 20, height: 20)
         plusButton.isHidden = false
     }
@@ -386,19 +420,25 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     // MARK: - Drag and drop reordering (SPEC §5.4)
 
-    private func dropIndex(for sender: NSDraggingInfo) -> Int {
+    /// Where a drop lands: the list and the index in it, plus the y of the indicator.
+    private func dropTarget(for sender: NSDraggingInfo) -> (list: BlockList, index: Int, y: CGFloat) {
         let point = convert(sender.draggingLocation, from: nil)
-        return blockViews.firstIndex { point.y < $0.frame.midY } ?? blockViews.count
+        let active = Array(activeViews), parked = Array(parkedViews)
+        let gap = Self.blockSpacing / 2
+        if !shelfHeader.isHidden, point.y > shelfHeader.frame.midY {
+            if let i = parked.firstIndex(where: { point.y < $0.frame.midY }) {
+                return (.parked, i, parked[i].frame.minY - gap)
+            }
+            return (.parked, parked.count, parked.last.map { $0.frame.maxY + gap } ?? shelfHeader.frame.maxY + gap)
+        }
+        if let i = active.firstIndex(where: { point.y < $0.frame.midY }) {
+            return (.active, i, active[i].frame.minY - gap)
+        }
+        return (.active, active.count, active.last.map { $0.frame.maxY + gap } ?? Self.topMargin)
     }
 
-    private func showDropIndicator(at index: Int) {
+    private func showDropIndicator(at y: CGFloat) {
         guard let first = blockViews.first else { return }
-        let y: CGFloat
-        if index < blockViews.count {
-            y = blockViews[index].frame.minY - Self.blockSpacing / 2
-        } else {
-            y = blockViews[blockViews.count - 1].frame.maxY + Self.blockSpacing / 2
-        }
         let area = first.blockArea
         dropIndicator.frame = NSRect(x: first.frame.minX + area.minX, y: y - 1, width: area.width, height: 2)
         dropIndicator.isHidden = false
@@ -410,24 +450,24 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard editable, sender.draggingPasteboard.string(forType: .writingBlock) != nil else { return [] }
-        let index = dropIndex(for: sender)
-        dropIndex = index
-        showDropIndicator(at: index)
+        let target = dropTarget(for: sender)
+        dropTargetValue = (target.list, target.index)
+        showDropIndicator(at: target.y)
         autoscroll(with: NSApp.currentEvent ?? NSEvent())
         return .move
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
         dropIndicator.isHidden = true
-        dropIndex = nil
+        dropTargetValue = nil
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         dropIndicator.isHidden = true
         guard let string = sender.draggingPasteboard.string(forType: .writingBlock),
-              let id = UUID(uuidString: string), let index = dropIndex else { return false }
-        dropIndex = nil
-        store?.moveBlock(id, toOffset: index)
+              let id = UUID(uuidString: string), let target = dropTargetValue else { return false }
+        dropTargetValue = nil
+        store?.moveBlock(id, to: target.list, at: target.index)
         return true
     }
 }
@@ -451,7 +491,50 @@ struct CanvasRepresentable: NSViewRepresentable {
             focusRequest: store.focusRequest,
             style: style,
             editable: !store.isReadOnly,
-            hideAllReferences: store.document.settings.hideAllReferences
+            hideAllReferences: store.document.settings.hideAllReferences,
+            parked: store.document.parked,
+            showsParked: store.showsParkedShelf
         ))
     }
+}
+
+/// The quiet "Parked" divider above the shelf (SPEC §4). Click to collapse or expand.
+final class ShelfHeaderView: NSView {
+    static let height: CGFloat = 22
+    var onToggle: (() -> Void)?
+    private var title = "Parked"
+    private var expanded = true
+
+    override var isFlipped: Bool { true }
+
+    func update(count: Int, expanded: Bool) {
+        let title = "Parked · \(count)"
+        guard title != self.title || expanded != self.expanded else { return }
+        self.title = title
+        self.expanded = expanded
+        toolTip = expanded ? "Collapse the Parked shelf" : "Show the Parked shelf"
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+            .foregroundColor: Theme.inkSecondary,
+        ]
+        let label = "\(expanded ? "▾" : "▸")  \(title)" as NSString
+        let size = label.size(withAttributes: attributes)
+        let midY = (bounds.height / 2).rounded() + 0.5
+        let labelX = (bounds.width - size.width) / 2
+        label.draw(at: NSPoint(x: labelX, y: midY - size.height / 2), withAttributes: attributes)
+        Theme.hairline.setStroke()
+        let path = NSBezierPath()
+        path.lineWidth = 1
+        path.move(to: NSPoint(x: 0, y: midY)); path.line(to: NSPoint(x: labelX - 10, y: midY))
+        path.move(to: NSPoint(x: labelX + size.width + 10, y: midY)); path.line(to: NSPoint(x: bounds.width, y: midY))
+        path.stroke()
+    }
+
+    override func mouseDown(with event: NSEvent) { onToggle?() }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 }

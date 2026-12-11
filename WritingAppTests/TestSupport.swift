@@ -37,7 +37,8 @@ enum TestSupport {
         scroll.canvas.sync(CanvasState(blocks: store.document.blocks, focusedBlockID: store.focusedBlockID,
                                        isEditing: store.isEditing, focusRequest: store.focusRequest,
                                        style: style, editable: !store.isReadOnly,
-                                       hideAllReferences: store.document.settings.hideAllReferences))
+                                       hideAllReferences: store.document.settings.hideAllReferences,
+                                       parked: store.document.parked, showsParked: store.showsParkedShelf))
     }
 }
 

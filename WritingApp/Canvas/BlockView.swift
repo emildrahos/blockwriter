@@ -19,6 +19,9 @@ struct BlockPresentation: Equatable {
     var canStepForward: Bool
     /// The visible reference, if any.
     var reference: Reference?
+    /// Margin marks (SPEC §5.8).
+    var label: BlockLabel?
+    var hasNote = false
 
     struct Reference: Equatable {
         var number: Int
@@ -35,6 +38,8 @@ struct BlockPresentation: Equatable {
         if block.showsReference(hideAll: hideAllReferences), let ref = block.referenceVersion {
             reference = Reference(number: ref.number, text: ref.text)
         }
+        label = block.label
+        hasNote = !block.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     init(text: String) {
@@ -110,10 +115,22 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     private var referenceHeight: CGFloat = 0
     private var separatorY: CGFloat?
     private var hoverArea: NSTrackingArea?
-    private var isHovered = false { didSet { if isHovered != oldValue { updateControls() } } }
+    private var isHovered = false {
+        didSet { if isHovered != oldValue { updateControls(); needsDisplay = true } }
+    }
 
     var focusState: BlockFocusState = .none {
-        didSet { if focusState != oldValue { needsDisplay = true; updateControls() } }
+        didSet { if focusState != oldValue { needsDisplay = true; updateControls(); updateDimming() } }
+    }
+
+    /// Parked blocks are rendered slightly dimmed (SPEC §4), except while focused.
+    var isParked = false {
+        didSet { if isParked != oldValue { updateDimming() } }
+    }
+
+    private func updateDimming() {
+        let alpha: CGFloat = (isParked && focusState == .none) ? 0.6 : 1
+        if alphaValue != alpha { alphaValue = alpha }
     }
 
     override var isFlipped: Bool { true }
@@ -187,6 +204,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         var oldChrome = old
         oldChrome.text = new.text
         guard oldChrome != new else { return }   // only the text changed (typing)
+        if old.label != new.label || old.hasNote != new.hasNote { needsDisplay = true }
         applyChrome(new)
         if old.reference != new.reference { invalidateHeight() }
     }
@@ -347,7 +365,38 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             path.stroke()
         }
         drawReferenceSeparator()
+        drawMarginMarks()
     }
+
+    /// Label dot and note glyph in the left margin, on the first line (SPEC §5.8):
+    /// `[note] [dot]` next to the block. Both give way to the drag handle on hover.
+    private func drawMarginMarks() {
+        guard !isHovered else { return }
+        let lineMid = Self.verticalPadding + style.lineHeight / 2
+        let dotX = Self.gutter - 10
+        if let label = presentation.label {
+            Theme.label(label).setFill()
+            NSBezierPath(ovalIn: NSRect(x: dotX - 4, y: lineMid - 4, width: 8, height: 8)).fill()
+        }
+        if presentation.hasNote, let glyph = Self.noteGlyph {
+            let size = glyph.size
+            let centerX = presentation.label == nil ? dotX : dotX - 14
+            let rect = NSRect(x: centerX - size.width / 2, y: lineMid - size.height / 2, width: size.width, height: size.height)
+            glyph.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
+    }
+
+    private static let noteGlyph: NSImage? = {
+        let config = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
+        guard let base = NSImage(systemSymbolName: "text.alignleft", accessibilityDescription: "Has a note")?
+            .withSymbolConfiguration(config) else { return nil }
+        return NSImage(size: base.size, flipped: false) { rect in
+            base.draw(in: rect)
+            Theme.inkFaint.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+    }()
 
     /// Dashed hairline with a tiny "v2 · reference" label (SPEC §5.3).
     private func drawReferenceSeparator() {

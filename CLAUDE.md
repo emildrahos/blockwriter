@@ -29,7 +29,7 @@ Three layers; dependencies only point downwards.
 
 1. **Model — `Packages/WritingCore`** (local SwiftPM package, no AppKit/SwiftUI).
    - `Model/` value types from SPEC §3 (`WritingDocument`, `Block`, `Version`, …), all `Codable, Sendable, Equatable`.
-   - `Operations/` every document operation as a `mutating func` on `WritingDocument` (text edits, split/merge, versions, import/paste/export; later parking/trash restore).
+   - `Operations/` every document operation as a `mutating func` on `WritingDocument` (text edits, split/merge, versions, import/paste/export, parking, trash restore/empty, notes & labels).
    - `Text/` `MarkdownScanner` (emphasis spans as UTF-16 `NSRange`s, `stripMarkers`), `TextStats` (word/character counts), `Statistics.swift` (final copy, `DocumentStatistics` with a pluggable per-version counter).
    - Active time & daily log are applied inside `setCurrentText` (`ActiveTime.idleThreshold` = 300 s; pass `timeZone:` in tests).
    - `IO/` `DocumentCoding` (deterministic JSON, ms-exact ISO-8601 UTC dates, schema check + `Migrations`), `DocumentPackage` (`.writing` directory wrapper with `document.json`).
@@ -41,6 +41,7 @@ Three layers; dependencies only point downwards.
    - `Canvas/` AppKit: `CanvasScrollView` → `CanvasDocumentView` (flipped, manual vertical layout in a centred ~66-char column) → one `BlockView` per block → `BlockTextView` (TextKit 2 `NSTextView`). `MarkdownStyler` restyles a block's storage in `willProcessEditing`. Only the edited block is re-measured; others are just repositioned.
    - `CanvasRepresentable` bridges to SwiftUI; `updateNSView` diffs the model into views (`sync`).
    - `BlockView`: drag handle in the left gutter (hover), `VersionControlView` (`‹ v2 / 3 ›`, menu from `VersionMenu`) in the right gutter, reference text (`referenceTextView`, read-only) below a dashed separator. The canvas builds a `BlockPresentation` per block from the model; only text changes skip the chrome update.
+   - The canvas shows active blocks, then the `ShelfHeaderView` divider and the parked blocks (`activeViews` / `parkedViews`); drops resolve to `(BlockList, index)`. Margin marks (label dot, note glyph) are drawn by `BlockView`.
    - Other block actions: block actions (new, split, merge, trash) are in the window toolbar (`BlockToolbar` in `DocumentWindow`); the "+" between blocks and the drop indicator are owned by `CanvasDocumentView`. Reorders animate; inserts/removals snap.
    - `Canvas/ReadModeView.swift`: read mode, one non-editable `NSTextView` rendering `finalCopyBlocks` with markers removed; shown over the (hidden, still alive) canvas.
    - `App/FileTransfer.swift`: save/open panels for export and import. Import hands its `WritingDocument` to `PendingImport`, then calls SwiftUI's `newDocument(contentType:)`; `makeDocument` picks it up.

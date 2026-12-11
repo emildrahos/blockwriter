@@ -48,6 +48,8 @@ final class DocumentStore: Document {
     private(set) var focusRequest: FocusRequest?
     var showsSidebar = true
     var showsInspector = false
+    /// The Parked shelf below the active blocks on the canvas (SPEC §4).
+    var showsParkedShelf = true
     /// Read mode (SPEC §5.13): the final copy as one seamless, non-editable text.
     private(set) var isReadMode = false
 
@@ -59,6 +61,7 @@ final class DocumentStore: Document {
     @ObservationIgnored let clock: any WallClock
     @ObservationIgnored private weak var fileConfiguration: URLDocumentConfiguration?
     @ObservationIgnored private var typingGroup: TypingGroup?
+    @ObservationIgnored private var noteGroup: (blockID: UUID, lastEdit: Date)?
 
     /// Typing within this many seconds in the same block/version is one undo step.
     static let typingCoalesceInterval: TimeInterval = 2
@@ -123,6 +126,7 @@ final class DocumentStore: Document {
         let oldText = block.currentVersion.text
         guard oldText != text else { return }
 
+        noteGroup = nil
         let now = Date()
         let continues = typingGroup.map {
             $0.blockID == blockID && $0.versionID == versionID
@@ -272,6 +276,70 @@ final class DocumentStore: Document {
         perform("Move Block") { $0.moveBlock(blockID: blockID, toOffset: offset, clock: clock) ? true : nil }
     }
 
+    // MARK: - Parking, Trash, notes & labels (SPEC §5.6–5.8)
+
+    var isFocusedBlockParked: Bool {
+        focusedBlockID.flatMap { document.location(of: $0) }?.list == .parked
+    }
+
+    /// ⇧⌘P: parks an active block or unparks a parked one. Focus stays on the block.
+    func toggleParkFocusedBlock() {
+        guard let id = focusedBlockID, let loc = document.location(of: id) else { return }
+        let clock = clock
+        let parking = loc.list == .active
+        guard perform(parking ? "Park Block" : "Unpark Block", { doc in
+            (parking ? doc.park(blockID: id, clock: clock) : doc.unpark(blockID: id, clock: clock)) ? true : nil
+        }) != nil else { return }
+        if parking { showsParkedShelf = true }
+        requestFocus(FocusTarget(blockID: id, selection: nil, editing: isEditing))
+    }
+
+    /// Drag and drop within or between the active list and the shelf.
+    func moveBlock(_ blockID: UUID, to list: BlockList, at index: Int) {
+        guard let from = document.location(of: blockID) else { return }
+        let clock = clock
+        let name = from.list == list ? "Move Block" : (list == .parked ? "Park Block" : "Unpark Block")
+        perform(name) { $0.moveBlock(blockID: blockID, to: list, at: index, clock: clock) ? true : nil }
+        if list == .parked { showsParkedShelf = true }
+    }
+
+    /// Restores a block from the Trash and puts the cursor in it.
+    func restoreFromTrash(_ blockID: UUID) {
+        let clock = clock
+        guard let loc = perform("Restore from Trash", { $0.restoreFromTrash(blockID: blockID, clock: clock) }) else { return }
+        if loc.list == .parked { showsParkedShelf = true }
+        requestFocus(FocusTarget(blockID: blockID, selection: nil))
+    }
+
+    /// Permanently deletes the Trash. Cannot be undone: the undo history is cleared too, so
+    /// no earlier step can bring the deleted blocks back (the caller confirms first).
+    func emptyTrash() {
+        guard !isReadOnly, !document.trash.isEmpty else { return }
+        // Registering an undo marks the document edited (autosave); the history is then
+        // dropped once this event's undo group has closed.
+        perform("Empty Trash") { doc -> Bool? in doc.emptyTrash() > 0 ? true : nil }
+        let undoManager = undoManager
+        DispatchQueue.main.async { undoManager?.removeAllActions() }
+    }
+
+    func setLabel(_ label: BlockLabel?, blockID: UUID? = nil) {
+        guard let id = blockID ?? focusedBlockID else { return }
+        perform(label == nil ? "Remove Label" : "Set Label") { $0.setLabel(label, blockID: id) ? true : nil }
+    }
+
+    /// Typing in the inspector's note editor. Coalesced like body text.
+    func userEditedNote(_ note: String, blockID: UUID) {
+        guard !isReadOnly, let block = document.block(id: blockID), block.note != note else { return }
+        let now = Date()
+        let continues = noteGroup.map { $0.blockID == blockID && now.timeIntervalSince($0.lastEdit) < Self.typingCoalesceInterval } ?? false
+        if continues {
+            document.setNote(note, blockID: blockID)
+        } else {
+            perform("Edit Note") { $0.setNote(note, blockID: blockID) ? true : nil }
+        }
+        noteGroup = (blockID, now)
+    }
+
     // MARK: - Final copy: read mode, copy, paste as blocks (SPEC §5.13–5.15)
 
     /// Toggles read mode (⇧⌘E). Leaving it puts the focus back where it was.
@@ -402,10 +470,14 @@ final class DocumentStore: Document {
         return loc.index > 0
     }
 
+    /// Blocks in canvas order: active, then the shelf when it is open.
+    var navigationOrder: [Block] {
+        showsParkedShelf ? document.blocks + document.parked : document.blocks
+    }
+
     /// Focus the previous (-1) or next (+1) block; the cursor lands at the end of its text.
-    /// (Parked blocks join the canvas order in M5.)
     func focusAdjacentBlock(_ delta: Int, editing: Bool = true) {
-        let all = document.blocks
+        let all = navigationOrder
         guard !all.isEmpty else { return }
         guard let id = focusedBlockID, let index = all.firstIndex(where: { $0.id == id }) else {
             requestFocus(FocusTarget(blockID: (delta > 0 ? all.first : all.last)!.id, selection: nil, editing: editing))
@@ -418,6 +490,7 @@ final class DocumentStore: Document {
 
     /// Focus a block for editing (sidebar click), cursor at the end.
     func focusBlock(_ blockID: UUID) {
+        if document.location(of: blockID)?.list == .parked { showsParkedShelf = true }
         requestFocus(FocusTarget(blockID: blockID, selection: nil))
     }
 

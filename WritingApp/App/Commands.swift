@@ -102,9 +102,25 @@ struct WritingCommands: Commands {
 
             Divider()
 
+            Button(store?.isFocusedBlockParked == true ? "Unpark Block" : "Park Block") { store?.toggleParkFocusedBlock() }
+                .keyboardShortcut("p", modifiers: [.shift, .command])
+                .disabled(!canEditFocused)
+            Menu("Label") {
+                Button("None") { store?.setLabel(nil) }
+                Divider()
+                ForEach(BlockLabel.allCases, id: \.self) { label in
+                    Button(label.rawValue.capitalized) { store?.setLabel(label) }
+                }
+            }
+            .disabled(!canEditFocused)
+
+            Divider()
+
             Button("Move to Trash") { store?.trashFocusedBlock() }
                 .keyboardShortcut(.delete, modifiers: [.shift, .command])
                 .disabled(!canEditFocused)
+            Button("Empty Trash…") { if let store { TrashUI.confirmEmpty(store) } }
+                .disabled(!canEdit || store?.document.trash.isEmpty != false)
         }
 
         CommandMenu("Version") {

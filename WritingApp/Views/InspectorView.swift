@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WritingCore
 
@@ -15,6 +16,8 @@ struct InspectorView: View {
                     .foregroundStyle(Color.inkSecondary)
                 if let block = store.focusedBlock {
                     BlockVersionsSection(store: store, block: block)
+                    Divider().padding(.vertical, 4)
+                    BlockMetaSection(store: store, block: block)
                 } else {
                     Text("No block selected")
                         .font(.system(size: 12))
@@ -212,5 +215,116 @@ private struct DocumentStatsSection: View {
             Text(value).foregroundStyle(Color.inkSecondary).monospacedDigit()
         }
         .font(.system(size: 12))
+    }
+}
+
+/// Label picker and private note (SPEC §5.8).
+private struct BlockMetaSection: View {
+    let store: DocumentStore
+    let block: Block
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                Text("Label")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.inkSecondary)
+                Spacer()
+                LabelSwatch(color: nil, selected: block.label == nil) { store.setLabel(nil, blockID: block.id) }
+                ForEach(BlockLabel.allCases, id: \.self) { label in
+                    LabelSwatch(color: Color(nsColor: Theme.label(label)), selected: block.label == label) {
+                        store.setLabel(label, blockID: block.id)
+                    }
+                    .help(label.rawValue.capitalized)
+                }
+            }
+            .disabled(store.isReadOnly)
+
+            Text("Note")
+                .font(.system(size: 12))
+                .foregroundStyle(Color.inkSecondary)
+            NoteEditor(text: block.note, editable: !store.isReadOnly) { note in
+                store.userEditedNote(note, blockID: block.id)
+            }
+            .id(block.id)
+            .frame(minHeight: 90)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.hairline, lineWidth: 1))
+            Text("Private: never exported or counted.")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.inkFaint)
+        }
+    }
+}
+
+private struct LabelSwatch: View {
+    let color: Color?
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if let color {
+                    Circle().fill(color)
+                } else {
+                    Circle().strokeBorder(Color.inkFaint, lineWidth: 1)
+                    Rectangle().fill(Color.inkFaint).frame(width: 1, height: 10).rotationEffect(.degrees(45))
+                }
+            }
+            .frame(width: 13, height: 13)
+            .padding(2)
+            .overlay(Circle().strokeBorder(selected ? Color.ink.opacity(0.6) : .clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(color == nil ? "No label" : "Label")
+    }
+}
+
+/// Plain-text note editor: the same configured `NSTextView` as blocks (no spell
+/// check or substitutions), undo owned by the store.
+private struct NoteEditor: NSViewRepresentable {
+    let text: String
+    let editable: Bool
+    let onChange: (String) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onChange: onChange) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let textView = BlockTextView.make()
+        textView.font = NSFont.systemFont(ofSize: 12)
+        textView.textColor = Theme.ink
+        textView.typingAttributes = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: Theme.ink]
+        textView.textContainerInset = NSSize(width: 6, height: 6)
+        textView.isVerticallyResizable = true
+        textView.minSize = NSSize(width: 0, height: 0)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.widthTracksTextView = true
+        textView.delegate = context.coordinator
+        textView.string = text
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.documentView = textView
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.onChange = onChange
+        guard let textView = scroll.documentView as? NSTextView else { return }
+        textView.isEditable = editable
+        if textView.string != text { textView.string = text }
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var onChange: (String) -> Void
+        init(onChange: @escaping (String) -> Void) { self.onChange = onChange }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            onChange(textView.string)
+        }
     }
 }

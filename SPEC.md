@@ -543,3 +543,12 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Import** treats whitespace-only lines as blank, normalises CRLF/CR line endings, trims each block and drops empty ones; an empty file gives a document with one empty block. Files are read as UTF-8, else in the encoding macOS detects. The new document opens as an untitled window (it gets its name when first saved).
 - **Paste as Blocks** inserts into the focused block's list (active or parked), puts the cursor at the end of the last new block, and is one undo step. Like split and merge it adds no writing time and no `wordsAdded`. Blank clipboard text does nothing.
 - The Edit menu's pasteboard group is rebuilt (Cut, Copy, Paste, Paste as Blocks ⇧⌥⌘V, Delete, Select All, then Copy Final Copy ⇧⌥⌘C) to drop "Paste and Match Style".
+
+### Shelf, Trash, notes & labels (M5)
+- **Park / unpark** (⇧⌘P) keeps the focus on the moved block and opens the shelf. Parking the last active block leaves a fresh empty one.
+- **Canvas shelf:** a quiet "▾ Parked · n" divider below the active blocks; clicking it collapses or expands the shelf (window state, not saved). Parked blocks are drawn at 60 % opacity unless focused. ⌥⌘↑/↓ and ↑/↓ in selection mode continue into the open shelf. The "+" between blocks appears only between active blocks.
+- **Drag & drop:** on the canvas a drop below the divider lands in the shelf; in the sidebar rows are dragged within and between Active and Parked (an empty Parked section shows a drop target).
+- **Restore** (hover button or context menu on a Trash row) focuses the restored block. If the active list holds only the lone empty placeholder (after everything was trashed), the restored block replaces it.
+- **Empty Trash** (Block menu and the Trash header's "Empty…") asks for confirmation and also clears the undo history, so nothing can bring the blocks back.
+- **Margin marks:** on the block's first line, left of the block: `[note glyph] [label dot]`. Both give way to the drag handle on hover.
+- **Notes** are edited in the inspector (plain text, no spell check); a burst of note typing is one undo step. Labels are set in the inspector or Block ▸ Label (no shortcut). Neither changes edit dates.

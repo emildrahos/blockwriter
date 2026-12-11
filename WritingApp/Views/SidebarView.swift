@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WritingCore
 
@@ -12,25 +13,27 @@ struct SidebarView: View {
         List {
             Section {
                 ForEach(store.document.blocks) { block in
-                    OutlineRow(row: OutlineRowModel(block), isFocused: block.id == store.focusedBlockID)
-                        .contentShape(Rectangle())
-                        .onTapGesture { store.focusBlock(block.id) }
-                        .onHover { inside in
-                            if inside { hoveredID = block.id } else if hoveredID == block.id { hoveredID = nil }
-                        }
-                        .listRowBackground(rowBackground(block.id))
-                        .listRowSeparator(.hidden)
+                    blockRow(block, parked: false)
                 }
-                .onMove { source, destination in
-                    guard let index = source.first else { return }
-                    store.moveBlock(store.document.blocks[index].id, toOffset: destination)
-                }
+                .dropDestination(for: String.self) { items, index in drop(items, into: .active, at: index) }
             }
 
             Section(isExpanded: $showsParked) {
                 ForEach(store.document.parked) { block in
-                    OutlineRow(row: OutlineRowModel(block), isFocused: false)
-                        .opacity(0.7)
+                    blockRow(block, parked: true)
+                }
+                .dropDestination(for: String.self) { items, index in drop(items, into: .parked, at: index) }
+                if store.document.parked.isEmpty {
+                    Text("Drag blocks here to park them")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.inkFaint)
+                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                        .padding(.leading, 14)
+                        .contentShape(Rectangle())
+                        .dropDestination(for: String.self) { items, _ in
+                            drop(items, into: .parked, at: 0)
+                            return true
+                        }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
@@ -40,19 +43,56 @@ struct SidebarView: View {
 
             Section(isExpanded: $showsTrash) {
                 ForEach(store.document.trash, id: \.block.id) { item in
-                    OutlineRow(row: OutlineRowModel(item.block), isFocused: false)
-                        .opacity(0.55)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                    TrashRow(row: OutlineRowModel(item.block), isHovered: hoveredID == item.block.id) {
+                        store.restoreFromTrash(item.block.id)
+                    }
+                    .onHover { inside in hover(item.block.id, inside) }
+                    .contextMenu {
+                        Button("Restore") { store.restoreFromTrash(item.block.id) }
+                            .disabled(store.isReadOnly)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             } header: {
-                SectionHeader(title: "Trash", count: store.document.trash.count)
+                HStack {
+                    SectionHeader(title: "Trash", count: store.document.trash.count)
+                    Spacer()
+                    if !store.document.trash.isEmpty && !store.isReadOnly {
+                        Button("Empty…") { TrashUI.confirmEmpty(store) }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.inkSecondary)
+                            .help("Permanently delete everything in the Trash")
+                    }
+                }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background { Color.paperSunken.ignoresSafeArea(edges: .top) }   // up under the toolbar
         .environment(\.defaultMinListRowHeight, 30)
+    }
+
+    private func blockRow(_ block: Block, parked: Bool) -> some View {
+        OutlineRow(row: OutlineRowModel(block), isFocused: block.id == store.focusedBlockID)
+            .opacity(parked && block.id != store.focusedBlockID ? 0.7 : 1)
+            .contentShape(Rectangle())
+            .onTapGesture { store.focusBlock(block.id) }
+            .onHover { inside in hover(block.id, inside) }
+            .draggable(block.id.uuidString)
+            .listRowBackground(rowBackground(block.id))
+            .listRowSeparator(.hidden)
+    }
+
+    private func hover(_ id: UUID, _ inside: Bool) {
+        if inside { hoveredID = id } else if hoveredID == id { hoveredID = nil }
+    }
+
+    /// Reorder within a section, or park/unpark across sections (SPEC §5.4, §5.6).
+    private func drop(_ items: [String], into list: BlockList, at index: Int) {
+        guard let id = items.first.flatMap(UUID.init(uuidString:)) else { return }
+        store.moveBlock(id, to: list, at: index)
     }
 
     /// Focused row: white with a light outline, like the active block on the canvas.
@@ -122,5 +162,48 @@ private struct SectionHeader: View {
         Text(count > 0 ? "\(title) (\(count))" : title)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(Color.inkSecondary)
+    }
+}
+
+/// A trashed block: dimmed, with a Restore button on hover.
+private struct TrashRow: View {
+    let row: OutlineRowModel
+    let isHovered: Bool
+    let restore: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            OutlineRow(row: row, isFocused: false)
+                .opacity(0.55)
+            if isHovered {
+                Button(action: restore) {
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.inkSecondary)
+                .help("Restore")
+            }
+        }
+    }
+}
+
+/// The confirmation before the only destructive action in the app (SPEC §5.7).
+@MainActor
+enum TrashUI {
+    static func confirmEmpty(_ store: DocumentStore) {
+        let count = store.document.trash.count
+        guard count > 0 else { return }
+        let alert = NSAlert()
+        alert.messageText = count == 1 ? "Permanently delete 1 block in the Trash?" : "Permanently delete \(count) blocks in the Trash?"
+        alert.informativeText = "All their versions are deleted too. This cannot be undone."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Empty Trash")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = true
+        let handle: (NSApplication.ModalResponse) -> Void = { response in
+            if response == .alertFirstButtonReturn { store.emptyTrash() }
+        }
+        if let window = NSApp.keyWindow { alert.beginSheetModal(for: window, completionHandler: handle) }
+        else { handle(alert.runModal()) }
     }
 }
