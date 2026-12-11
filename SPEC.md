@@ -130,7 +130,7 @@ Derived values (computed, not stored):
 ```
 
 - **Sidebar (outline):** one row per active block showing the first line of its current version (truncated), the label dot if any, and a quiet version badge ("v3") when the block has more than one version. Below are collapsible **Parked** and **Trash** sections. Rows support drag and drop reordering, including dragging between Active and Parked. Clicking a row scrolls to the block and puts the cursor in it.
-- **Canvas:** blocks stacked vertically in a single centred text column (max line length about 66 characters). Blocks are separated by generous spacing, not heavy boxes. The active block gets a very subtle warm tint and a thin left rule. On hover, a drag handle and a small version control fade in at the block's left margin.
+- **Canvas:** blocks stacked vertically in a single centred text column (max line length about 66 characters). Blocks are separated by generous spacing, not heavy boxes. The active block gets a very subtle warm tint (no left rule; see §11). On hover, a drag handle and a small version control fade in at the block's left margin.
 - **Parked shelf:** sits below the active blocks on the canvas, behind a quiet divider labelled "Parked". It is collapsible, and parked blocks are rendered slightly dimmed.
 - **Inspector (collapsible, ⌥⌘I):**
   - *Block section:* version list with number, created, first edited, last edited, active time, word count, "based on vN", and a marker for the current version. Clicking a version makes it current. Also the block note editor and the label picker.
@@ -313,7 +313,7 @@ Secondary (inspector only):
 | `inkSecondary` | `#6F675C` | UI labels, footer |
 | `inkFaint` | `#A39A8C` | Markdown markers, reference text, timestamps |
 | `hairline` | `#E8E0D2` | dividers, reference separator |
-| `accent` | `#B0703F` | current-version marker, focus rule, selection accent (muted terracotta) |
+| `accent` | `#B0703F` | current-version marker, selection accent (muted terracotta) |
 | `selection` | `#EBDCC6` | text selection background |
 | Labels | sage `#8FA382`, clay `#C08A6E`, ochre `#C7A25A`, slate `#7F8C99`, plum `#9A7C92`, sand `#C9B99A` | block labels |
 
@@ -506,3 +506,4 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Document API:** the app uses SwiftUI's macOS 27 `Document` protocol (an `@Observable` class with a `FileWrapperDocumentReader`/`Writer`) instead of `ReferenceFileDocument`, which is deprecated in the macOS 27 SDK. This is the "or equivalent" allowed by §8.
 - Dates are stored with millisecond precision (`2027-01-15T08:00:00.123Z`); the model normalises all dates to whole milliseconds.
 - Typing undo is owned by the store (text views have `allowsUndo = false`); structural undo uses document snapshots.
+- **No left rule on the active block** (user request): the active block shows only the warm tint; a selected (not editing) block additionally gets a faint accent outline.

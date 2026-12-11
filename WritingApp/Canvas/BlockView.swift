@@ -204,8 +204,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             path.lineWidth = 1
             path.stroke()
         }
-        Theme.accent.withAlphaComponent(focusState == .editing ? 0.55 : 0.8).setFill()
-        NSRect(x: area.minX, y: 6, width: 2, height: area.height - 12).fill()
     }
 
     /// Image used while dragging the block.
