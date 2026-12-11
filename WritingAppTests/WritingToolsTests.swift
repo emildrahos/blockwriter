@@ -49,6 +49,22 @@ struct WritingToolsTests {
         #expect(scroll.canvas.blockViews.allSatisfy { $0.alphaValue == 1 })
     }
 
+    @Test func panelsComeBackAfterFocusMode() async throws {
+        let (store, undo) = try await TestSupport.store(["A"])
+        store.showsSidebar = true
+        store.showsInspector = true
+        let sidebar = DocumentWindow.sidebarVisibility(store)
+        let inspector = DocumentWindow.inspectorPresented(store)
+        TestSupport.step(undo) { store.toggleFocusMode() }
+        #expect(sidebar.wrappedValue == .detailOnly && !inspector.wrappedValue)
+        sidebar.wrappedValue = .detailOnly          // the split view writes back the hidden state
+        inspector.wrappedValue = false
+        TestSupport.step(undo) { store.toggleFocusMode() }
+        #expect(sidebar.wrappedValue == .all && inspector.wrappedValue)
+        sidebar.wrappedValue = .detailOnly          // outside focus mode the user's choice is kept
+        #expect(!store.showsSidebar)
+    }
+
     @Test func typewriterLeavesRoomToCentreFirstAndLastLines() async throws {
         let (store, _) = try await TestSupport.store(["A", "B"])
         let scroll = TestSupport.canvas(for: store, height: 700)

@@ -17,15 +17,21 @@ struct DocumentWindow: View {
     static let sidebarWidth: CGFloat = 230
     static let inspectorWidth: CGFloat = 260
 
-    private var sidebarVisibility: Binding<NavigationSplitViewVisibility> {
+    private var sidebarVisibility: Binding<NavigationSplitViewVisibility> { Self.sidebarVisibility(store) }
+    private var inspectorPresented: Binding<Bool> { Self.inspectorPresented(store) }
+
+    static func sidebarVisibility(_ store: DocumentStore) -> Binding<NavigationSplitViewVisibility> {
         Binding(
-            get: { store.showsSidebar && !focusMode ? .all : .detailOnly },
-            set: { store.showsSidebar = $0 != .detailOnly }
+            get: { store.showsSidebar && !store.isFocusMode ? .all : .detailOnly },
+            // Focus mode hides the columns without changing the user's choice, so they
+            // come back when it ends: ignore the split view's write-back meanwhile.
+            set: { if !store.isFocusMode { store.showsSidebar = $0 != .detailOnly } }
         )
     }
 
-    private var inspectorPresented: Binding<Bool> {
-        Binding(get: { store.showsInspector && !focusMode }, set: { store.showsInspector = $0 })
+    static func inspectorPresented(_ store: DocumentStore) -> Binding<Bool> {
+        Binding(get: { store.showsInspector && !store.isFocusMode },
+                set: { if !store.isFocusMode { store.showsInspector = $0 } })
     }
 
     var body: some View {
