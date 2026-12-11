@@ -262,11 +262,16 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         }
     }
 
-    /// Clicks in empty canvas space put the cursor at the end of the nearest block.
+    /// A click outside every block clears the focus: no block is edited or selected (SPEC §11).
     override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        guard let target = blockViews.min(by: { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }) else { return }
-        apply(FocusRequest(target: FocusTarget(blockID: target.blockID, selection: nil), reveal: false))
+        clearFocus()
+    }
+
+    func clearFocus() {
+        focusedBlockID = nil                      // before becoming first responder, which reports focus
+        window?.makeFirstResponder(self)
+        store?.focusDidChange(to: nil, editing: false)
+        for view in blockViews { view.focusState = .none }
     }
 
     // MARK: - BlockViewDelegate
@@ -295,6 +300,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             store?.focusDidChange(to: block.blockID, editing: true)
         }
         store?.split(blockID: block.blockID, at: offset)
+    }
+
+    func blockRequestsFocus(_ block: BlockView) {
+        apply(FocusRequest(target: FocusTarget(blockID: block.blockID, selection: nil), reveal: false))
     }
 
     func blockRequestsLeaveEditing(_ block: BlockView) {

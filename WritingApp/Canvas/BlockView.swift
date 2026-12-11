@@ -56,6 +56,8 @@ protocol BlockViewDelegate: AnyObject {
     /// Return on an empty trailing line, or the split button.
     func blockRequestsSplit(_ block: BlockView, at offset: Int?)
     func blockRequestsLeaveEditing(_ block: BlockView)
+    /// A click in the block's padding (not on its text): edit it, cursor at the end.
+    func blockRequestsFocus(_ block: BlockView)
     /// The version control's arrows.
     func blockRequestsVersionStep(_ block: BlockView, by delta: Int)
     /// The menu behind the version control's number.
@@ -295,6 +297,16 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
                                   owner: self, userInfo: nil)
         addTrackingArea(area)
         hoverArea = area
+    }
+
+    /// Clicks in the block's padding edit the block; clicks in the margins fall through
+    /// to the canvas, which clears the focus.
+    override func mouseDown(with event: NSEvent) {
+        if blockArea.contains(convert(event.locationInWindow, from: nil)) {
+            delegate?.blockRequestsFocus(self)
+        } else {
+            super.mouseDown(with: event)
+        }
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true }

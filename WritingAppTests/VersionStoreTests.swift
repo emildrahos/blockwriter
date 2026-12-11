@@ -141,6 +141,20 @@ struct VersionCanvasTests {
         #expect(store.focusedBlock?.currentVersion.number == 2)
     }
 
+    @Test func clickingOutsideBlocksClearsFocus() async throws {
+        let (store, _) = try await TestSupport.store(["One", "Two"])
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        let view = scroll.canvas.blockViews[0]
+        window.makeFirstResponder(view.textView)
+        #expect(store.focusedBlockID == view.blockID && store.isEditing)
+        scroll.canvas.clearFocus()
+        #expect(store.focusedBlockID == nil && !store.isEditing)
+        #expect(window.firstResponder === scroll.canvas)
+        #expect(scroll.canvas.blockViews.allSatisfy { $0.focusState == .none })
+    }
+
     @Test func referenceIsHiddenWhenTheBlockIsNotBeingEdited() async throws {
         let (store, undo) = try await TestSupport.store(["One", "Other"])
         let id = store.document.blocks[0].id

@@ -519,6 +519,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Automatic reference fallback:** pinned (if not current) → `basedOn` → nearest lower number → nearest higher number (so v1 still shows v2 after switching back).
 - **Pinning a reference** turns that block's reference on. Choosing "Automatic" clears the pin.
 - **Discarding a pristine version** (on switch-away or save) repairs lineage: versions based on it point to its own `basedOn`; a pin to it is cleared.
+- **Clicking outside every block** (empty canvas or the margins beside a block) removes the focus: no block is edited or selected (user request). Clicking a block's padding edits that block with the cursor at the end. With no focus, ↑ / ↓ select the first / last block.
 - **The reference is shown only while its block is being edited** (cursor in the block; user request). Other blocks, and a block selected with Esc, never show their reference. The per-block and global toggles still apply on top.
 - Reference toggles, pins and "Hide all references" are undo steps (that is also what marks the document for saving); they do not change edit dates.
 - **Toolbar** additionally has a Versions menu (new blank, duplicate, previous, next) and an Inspector toggle. The inspector is hidden by default in each new window.
