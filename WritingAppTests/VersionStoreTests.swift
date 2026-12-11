@@ -165,6 +165,9 @@ struct VersionCanvasTests {
         first.textView.setSelectedRange(NSRange(location: 4, length: 3))
         window.makeFirstResponder(scroll.canvas.blockViews[1].textView)
         #expect(first.textView.selectedRange() == NSRange(location: 4, length: 0))
+        // No second (inactive) cursor left in the block that lost focus.
+        let indicators = first.textView.subviews.compactMap { $0 as? NSTextInsertionIndicator }
+        #expect(indicators.allSatisfy { $0.isHidden || $0.displayMode == .hidden })
     }
 
     @Test func referenceIsHiddenWhenTheBlockIsNotBeingEdited() async throws {

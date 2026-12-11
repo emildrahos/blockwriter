@@ -75,18 +75,30 @@ final class BlockTextView: NSTextView {
 
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
-        if ok { onFocusChange?(true) }
+        if ok {
+            setInsertionIndicatorsHidden(false)
+            onFocusChange?(true)
+        }
         return ok
     }
 
     override func resignFirstResponder() -> Bool {
+        // Collapse first, while still first responder: changing the selection after
+        // resigning can leave a second, inactive cursor drawn (SPEC §11).
+        let selection = selectedRange()
+        if selection.length > 0 { setSelectedRange(NSRange(location: selection.location, length: 0)) }
         let ok = super.resignFirstResponder()
         if ok {
-            // No grey leftover selection in blocks that lost focus (SPEC §11).
-            let selection = selectedRange()
-            if selection.length > 0 { setSelectedRange(NSRange(location: selection.location, length: 0)) }
+            setInsertionIndicatorsHidden(true)
             onFocusChange?(false)
         }
         return ok
+    }
+
+    /// Only the focused block shows a cursor.
+    private func setInsertionIndicatorsHidden(_ hidden: Bool) {
+        for case let indicator as NSTextInsertionIndicator in subviews {
+            indicator.displayMode = hidden ? .hidden : .automatic
+        }
     }
 }
