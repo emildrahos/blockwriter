@@ -7,7 +7,9 @@ struct SidebarView: View {
     let store: DocumentStore
     @State private var showsBlocks = true
     @State private var showsParked = true
-    @State private var showsTrash = false
+    @State private var showsTrash = SidebarView.trashInitiallyOpen
+    /// Test hook for renders; the Trash starts closed in the app.
+    static var trashInitiallyOpen = false
     @State private var hoveredID: UUID?
 
     var body: some View {
@@ -59,19 +61,11 @@ struct SidebarView: View {
                 }
 
             // Header as an ordinary row: no section separators or pinned header bar.
-                SectionHeader(title: "Trash", count: store.document.trash.count, isExpanded: $showsTrash) {
-                    if !store.document.trash.isEmpty && !store.isReadOnly {
-                        Button {
-                            TrashUI.confirmEmpty(store)
-                        } label: {
-                            Label("Empty", systemImage: "trash")
-                                .labelStyle(.titleAndIcon)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.mini)
-                        .help("Permanently delete everything in the Trash…")
+                SectionHeader(title: "Trash", count: store.document.trash.count, isExpanded: $showsTrash)
+                    .contextMenu {
+                        Button("Empty Trash…") { TrashUI.confirmEmpty(store) }
+                            .disabled(store.document.trash.isEmpty || store.isReadOnly)
                     }
-                }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .padding(.top, 6)
@@ -85,6 +79,20 @@ struct SidebarView: View {
                             Button("Restore") { store.restoreFromTrash(item.block.id) }
                                 .disabled(store.isReadOnly)
                         }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    }
+                    if !store.document.trash.isEmpty && !store.isReadOnly {
+                        Button {
+                            TrashUI.confirmEmpty(store)
+                        } label: {
+                            Label("Empty Trash…", systemImage: "trash")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .help("Permanently delete everything in the Trash")
+                        .padding(.top, 6)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                     }

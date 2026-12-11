@@ -133,6 +133,8 @@ struct ShelfTests {
         TestSupport.step(undo) { store.trashFocusedBlock() }
         store.focusDidChange(to: ids[0], editing: true)
         store.showsInspector = true
+        SidebarView.trashInitiallyOpen = true
+        defer { SidebarView.trashInitiallyOpen = false }
         let host = NSHostingViewFactory.make(store)
         let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = host
