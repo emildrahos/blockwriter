@@ -118,6 +118,20 @@ struct SettingsTests {
         #expect(prefs.textStyle != warmStyle)
     }
 
+    @Test func swiftUITokensFollowAThemeSwitch() {
+        let prefs = Preferences.shared
+        let saved = prefs.themeFamily
+        defer { prefs.themeFamily = saved }
+        var environment = EnvironmentValues()
+        environment.colorScheme = .light
+        prefs.themeFamily = .warm
+        let warm = Color.paper.resolve(in: environment)
+        prefs.themeFamily = .neutral
+        let neutral = Color.paper.resolve(in: environment)
+        #expect(warm != neutral)
+        #expect(abs(neutral.red - 1) < 0.01 && abs(neutral.blue - 1) < 0.01)   // neutral paper is white
+    }
+
     /// Renders the window in every theme and mode, and the Appearance tab, when RENDER=1.
     @Test func renderThemes() async throws {
         guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }

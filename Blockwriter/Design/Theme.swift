@@ -142,25 +142,37 @@ extension NSColor {
     }
 }
 
-/// SwiftUI versions of the tokens. Reading `Preferences.shared.themeFamily` here makes
-/// SwiftUI views that use a token re-render when the theme family changes; light/dark
-/// is resolved by the dynamic `NSColor` from the environment.
+/// SwiftUI versions of the tokens. Each read builds a colour bound to the current theme
+/// family (and reads `Preferences`, so views re-render on a change): reusing one dynamic
+/// `NSColor` let SwiftUI keep the colour it had resolved for the previous theme.
+/// Light/dark still resolves dynamically from the environment.
 extension Color {
-    private static func themed(_ color: NSColor) -> Color {
-        _ = Preferences.shared.themeFamily
-        _ = Preferences.shared.usesSystemAccent
-        return Color(nsColor: color)
+    private static func themed(_ pick: @escaping @Sendable (Palette, Bool) -> NSColor) -> Color {
+        let family = Preferences.shared.themeFamily
+        let systemAccent = Preferences.shared.usesSystemAccent
+        return Color(nsColor: NSColor(name: "\(family.rawValue)-\(systemAccent)") { appearance in
+            pick(Palette.of(family, dark: Theme.isDark(appearance)), systemAccent)
+        })
     }
 
-    static var paper: Color { themed(Theme.paper) }
-    static var paperRaised: Color { themed(Theme.paperRaised) }
-    static var paperSunken: Color { themed(Theme.paperSunken) }
-    static var ink: Color { themed(Theme.ink) }
-    static var inkSecondary: Color { themed(Theme.inkSecondary) }
-    static var inkFaint: Color { themed(Theme.inkFaint) }
-    static var hairline: Color { themed(Theme.hairline) }
-    static var accent: Color { themed(Theme.accent) }
-    static var blockFill: Color { themed(Theme.blockFill) }
-    static var activeBlockFill: Color { themed(Theme.activeBlockFill) }
-    static var activeBlockStroke: Color { themed(Theme.activeBlockStroke) }
+    private static func themed(_ hex: @escaping @Sendable (Palette) -> UInt32) -> Color {
+        themed { palette, _ in NSColor(hex: hex(palette)) }
+    }
+
+    static var paper: Color { themed { $0.paper } }
+    static var paperRaised: Color { themed { $0.paperRaised } }
+    static var paperSunken: Color { themed { $0.paperSunken } }
+    static var ink: Color { themed { $0.ink } }
+    static var inkSecondary: Color { themed { $0.inkSecondary } }
+    static var inkFaint: Color { themed { $0.inkFaint } }
+    static var hairline: Color { themed { $0.hairline } }
+    static var blockFill: Color { themed { $0.blockFill } }
+    static var activeBlockFill: Color { themed { $0.activeBlockFill } }
+    static var activeBlockStroke: Color { themed { $0.activeBlockStroke } }
+    static var accent: Color {
+        themed { palette, systemAccent in
+            guard !systemAccent, let hex = palette.accent else { return .controlAccentColor }
+            return NSColor(hex: hex)
+        }
+    }
 }
