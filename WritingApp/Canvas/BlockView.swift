@@ -87,9 +87,23 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     private var measuredWidth: CGFloat = -1
 
     private let handle = DragHandleView()
-    let versionControl = VersionControlView()
-    /// Read-only, selectable text of the reference version (SPEC §5.3).
-    let referenceTextView = BlockTextView.make()
+    let versionControl = VersionControlView(frame: .zero)
+    /// Read-only, selectable text of the reference version (SPEC §5.3). Created on first use:
+    /// most blocks never show a reference, and a text view per block doubles opening time.
+    private(set) lazy var referenceTextView: BlockTextView = {
+        let view = BlockTextView.make()
+        view.isEditable = false
+        view.isSelectable = true
+        view.isHidden = true
+        if measuredWidth > 0 {
+            view.frame.size.width = measuredWidth
+            view.textContainer?.containerSize = NSSize(width: measuredWidth, height: .greatestFiniteMagnitude)
+        }
+        addSubview(view)
+        hasReferenceView = true
+        return view
+    }()
+    private var hasReferenceView = false
     private(set) var presentation: BlockPresentation
     private var referenceHeight: CGFloat = 0
     private var separatorY: CGFloat?
@@ -129,11 +143,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         handle.blockView = self
         handle.toolTip = "Drag to reorder"
         addSubview(handle)
-
-        referenceTextView.isEditable = false
-        referenceTextView.isSelectable = true
-        referenceTextView.isHidden = true
-        addSubview(referenceTextView)
 
         versionControl.onStep = { [weak self] delta in
             guard let self else { return }
@@ -190,14 +199,14 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             }
             referenceTextView.isHidden = false
             referenceTextView.setAccessibilityLabel("Reference version \(reference.number)")
-        } else {
+        } else if hasReferenceView {
             referenceTextView.isHidden = true
         }
         needsDisplay = true
     }
 
     private func styleReference() {
-        guard let storage = referenceTextView.textStorage else { return }
+        guard hasReferenceView, let storage = referenceTextView.textStorage else { return }
         MarkdownStyler.apply(style, to: storage, color: Theme.inkFaint,
                              markerColor: Theme.inkFaint.withAlphaComponent(0.55))
     }
@@ -224,8 +233,10 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             measuredWidth = columnWidth
             textView.frame.size.width = columnWidth
             textView.textContainer?.containerSize = NSSize(width: columnWidth, height: .greatestFiniteMagnitude)
-            referenceTextView.frame.size.width = columnWidth
-            referenceTextView.textContainer?.containerSize = NSSize(width: columnWidth, height: .greatestFiniteMagnitude)
+            if hasReferenceView {
+                referenceTextView.frame.size.width = columnWidth
+                referenceTextView.textContainer?.containerSize = NSSize(width: columnWidth, height: .greatestFiniteMagnitude)
+            }
             measure()
         }
         return cachedHeight
@@ -411,82 +422,82 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 // MARK: - Version control
 
 /// `‹ v2 / 3 ›` in the block's right margin (SPEC §4). The arrows step through
-/// versions; the number opens the version menu. Never takes focus.
+/// versions; the number opens the version menu. Never takes focus. Drawn as one
+/// view (no subviews) so 300 blocks stay cheap to create.
 final class VersionControlView: NSView {
     var onStep: ((Int) -> Void)?
     var menuProvider: (() -> NSMenu?)?
 
-    private let previous = VersionControlView.button(symbol: "chevron.left", label: "Previous version")
-    private let next = VersionControlView.button(symbol: "chevron.right", label: "Next version")
-    private let number = NSButton(title: "v1", target: nil, action: nil)
+    private(set) var title = "v1"
+    private var showsArrows = false
+    private var canStepBack = false
+    private var canStepForward = false
+    private var titleWidth: CGFloat = 0
+
+    private static let arrowWidth: CGFloat = 12
+    private static let height: CGFloat = 18
+    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 9, weight: .medium)
+    private static let left = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Previous version")?
+        .withSymbolConfiguration(symbolConfig)
+    private static let right = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Next version")?
+        .withSymbolConfiguration(symbolConfig)
 
     override var isFlipped: Bool { true }
-
-    init() {
-        super.init(frame: .zero)
-        previous.target = self
-        previous.action = #selector(stepBack)
-        next.target = self
-        next.action = #selector(stepForward)
-        number.isBordered = false
-        number.refusesFirstResponder = true
-        number.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        number.contentTintColor = Theme.inkFaint
-        number.target = self
-        number.action = #selector(showMenu)
-        number.toolTip = "Versions"
-        for view in [previous, number, next] { addSubview(view) }
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    private static func button(symbol: String, label: String) -> NSButton {
-        let button = NSButton()
-        let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .medium)
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(config)
-        button.isBordered = false
-        button.refusesFirstResponder = true
-        button.contentTintColor = Theme.inkFaint
-        button.toolTip = label
-        return button
-    }
+    override var acceptsFirstResponder: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     func update(number n: Int, count: Int, canStepBack: Bool, canStepForward: Bool) {
-        let title = count > 1 ? "v\(n) / \(count)" : "v\(n)"
-        number.attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
-            .foregroundColor: Theme.inkFaint,
-        ])
-        previous.isHidden = count < 2
-        next.isHidden = count < 2
-        previous.isEnabled = canStepBack
-        next.isEnabled = canStepForward
-        previous.alphaValue = canStepBack ? 1 : 0.35
-        next.alphaValue = canStepForward ? 1 : 0.35
-        layoutButtons()
-    }
-
-    private func layoutButtons() {
-        let height: CGFloat = 18
-        let numberWidth = ceil(number.attributedTitle.size().width) + 6
-        var x: CGFloat = 0
-        if !previous.isHidden { previous.frame = NSRect(x: x, y: 0, width: 12, height: height); x += 12 }
-        number.frame = NSRect(x: x, y: 0, width: numberWidth, height: height); x += numberWidth
-        if !next.isHidden { next.frame = NSRect(x: x, y: 0, width: 12, height: height); x += 12 }
-        setFrameSize(NSSize(width: x, height: height))
+        title = count > 1 ? "v\(n) / \(count)" : "v\(n)"
+        showsArrows = count > 1
+        self.canStepBack = canStepBack
+        self.canStepForward = canStepForward
+        titleWidth = ceil((title as NSString).size(withAttributes: [.font: Self.font]).width) + 6
+        let width = titleWidth + (showsArrows ? 2 * Self.arrowWidth : 0)
+        setFrameSize(NSSize(width: width, height: Self.height))
+        toolTip = "Versions"
+        setAccessibilityLabel("Version \(n) of \(count)")
+        needsDisplay = true
     }
 
     override var fittingSize: NSSize { frame.size }
 
-    var title: String { number.attributedTitle.string }
+    private var titleRect: NSRect {
+        NSRect(x: showsArrows ? Self.arrowWidth : 0, y: 0, width: titleWidth, height: Self.height)
+    }
 
-    @objc private func stepBack() { onStep?(-1) }
-    @objc private func stepForward() { onStep?(1) }
+    override func draw(_ dirtyRect: NSRect) {
+        let attributes: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: Theme.inkFaint]
+        let size = (title as NSString).size(withAttributes: attributes)
+        let r = titleRect
+        (title as NSString).draw(at: NSPoint(x: r.minX + 3, y: (r.height - size.height) / 2), withAttributes: attributes)
+        guard showsArrows else { return }
+        drawArrow(Self.left, in: NSRect(x: 0, y: 0, width: Self.arrowWidth, height: Self.height), enabled: canStepBack)
+        drawArrow(Self.right, in: NSRect(x: r.maxX, y: 0, width: Self.arrowWidth, height: Self.height), enabled: canStepForward)
+    }
 
-    @objc private func showMenu() {
-        guard let menu = menuProvider?() else { return }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: number.frame.maxY + 4), in: self)
+    private func drawArrow(_ image: NSImage?, in rect: NSRect, enabled: Bool) {
+        guard let image else { return }
+        let tinted = NSImage(size: image.size, flipped: false) { bounds in
+            image.draw(in: bounds)
+            Theme.inkFaint.set()
+            bounds.fill(using: .sourceAtop)
+            return true
+        }
+        let origin = NSPoint(x: rect.midX - image.size.width / 2, y: rect.midY - image.size.height / 2)
+        tinted.draw(in: NSRect(origin: origin, size: image.size), from: .zero, operation: .sourceOver,
+                    fraction: enabled ? 1 : 0.35)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        if showsArrows, p.x < Self.arrowWidth {
+            if canStepBack { onStep?(-1) }
+        } else if showsArrows, p.x >= titleRect.maxX {
+            if canStepForward { onStep?(1) }
+        } else if let menu = menuProvider?() {
+            menu.popUp(positioning: nil, at: NSPoint(x: titleRect.minX, y: bounds.maxY + 4), in: self)
+        }
     }
 }
 
