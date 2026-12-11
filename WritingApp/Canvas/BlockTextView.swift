@@ -81,7 +81,12 @@ final class BlockTextView: NSTextView {
 
     override func resignFirstResponder() -> Bool {
         let ok = super.resignFirstResponder()
-        if ok { onFocusChange?(false) }
+        if ok {
+            // No grey leftover selection in blocks that lost focus (SPEC §11).
+            let selection = selectedRange()
+            if selection.length > 0 { setSelectedRange(NSRange(location: selection.location, length: 0)) }
+            onFocusChange?(false)
+        }
         return ok
     }
 }

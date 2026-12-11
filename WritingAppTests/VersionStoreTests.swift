@@ -155,6 +155,18 @@ struct VersionCanvasTests {
         #expect(scroll.canvas.blockViews.allSatisfy { $0.focusState == .none })
     }
 
+    @Test func selectionIsClearedWhenABlockLosesFocus() async throws {
+        let (store, _) = try await TestSupport.store(["One two", "Three"])
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        let first = scroll.canvas.blockViews[0]
+        window.makeFirstResponder(first.textView)
+        first.textView.setSelectedRange(NSRange(location: 4, length: 3))
+        window.makeFirstResponder(scroll.canvas.blockViews[1].textView)
+        #expect(first.textView.selectedRange() == NSRange(location: 4, length: 0))
+    }
+
     @Test func referenceIsHiddenWhenTheBlockIsNotBeingEdited() async throws {
         let (store, undo) = try await TestSupport.store(["One", "Other"])
         let id = store.document.blocks[0].id
