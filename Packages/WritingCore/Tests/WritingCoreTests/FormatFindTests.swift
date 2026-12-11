@@ -36,10 +36,10 @@ struct EmphasisTests {
     }
 
     @Test func emptySelectionInsertsOrRemovesPair() {
-        let r = t(.bold, "ab", 1, 0)
-        #expect(r == ("a****b", NSRange(location: 3, length: 0)))
-        #expect(t(.bold, r.0, 3, 0) == ("ab", NSRange(location: 1, length: 0)))
-        #expect(t(.italic, "a**b", 2, 0) == ("ab", NSRange(location: 1, length: 0)))
+        let r = t(.bold, "a  b", 2, 0)                 // between words: an empty pair
+        #expect(r == ("a **** b", NSRange(location: 4, length: 0)))
+        #expect(t(.bold, r.0, 4, 0) == ("a  b", NSRange(location: 2, length: 0)))
+        #expect(t(.italic, "a ** b", 3, 0) == ("a  b", NSRange(location: 2, length: 0)))
     }
 
     @Test func multiLineWrapsEachLine() {

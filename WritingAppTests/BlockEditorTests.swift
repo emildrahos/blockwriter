@@ -32,12 +32,12 @@ struct BlockEditorTests {
         #expect(tv.readablePasteboardTypes == [.string])
     }
 
-    @Test func markersAreDimmedAndContentStyled() throws {
+    @Test func markersAreHiddenAndContentStyled() throws {
         let canvas = makeCanvas(["plain **bold** and *it*"]).canvas
         let storage = try #require(canvas.blockViews[0].textView.textStorage)
         let color = { (i: Int) in storage.attribute(.foregroundColor, at: i, effectiveRange: nil) as? NSColor }
         let font = { (i: Int) in storage.attribute(.font, at: i, effectiveRange: nil) as? NSFont }
-        #expect(color(6) == Theme.inkFaint)       // first '*' of **
+        #expect(color(6) == .clear)               // first '*' of **: hidden by default
         #expect(color(8) == Theme.ink)            // 'b'
         #expect(font(8)?.fontDescriptor.symbolicTraits.contains(.bold) == true)
         #expect(font(20)?.fontDescriptor.symbolicTraits.contains(.italic) == true)  // 'i'
@@ -62,7 +62,7 @@ struct BlockEditorTests {
         #expect(block.lastText == "x *hi*\nsecond line\nthird line")
         #expect(block.frame.height > before)
         let color = block.textView.textStorage?.attribute(.foregroundColor, at: 2, effectiveRange: nil) as? NSColor
-        #expect(color == Theme.inkFaint)
+        #expect(color == .clear)                  // the '*' marker is hidden
     }
 
     @Test func columnIsCentredAndAbout66Characters() {

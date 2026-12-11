@@ -29,6 +29,12 @@ extension Emphasis {
                           length: min(selection.length, ns.length - min(selection.location, ns.length)))
         let m = marker as NSString
 
+        if sel.length == 0, let word = wordRange(in: ns, around: sel.location) {
+            // Caret inside a word: toggle the whole word, keep the caret where it was.
+            let edit = toggle(in: text, selection: word)
+            let delta = ((edit.text as NSString).length - ns.length) / 2
+            return EmphasisEdit(text: edit.text, selection: NSRange(location: sel.location + delta, length: 0))
+        }
         if sel.length == 0 {
             let loc = sel.location
             if loc >= m.length, loc + m.length <= ns.length,
@@ -72,6 +78,19 @@ extension Emphasis {
 
         let out = ns.replacingCharacters(in: range, with: marker + inner + marker)
         return EmphasisEdit(text: out, selection: NSRange(location: range.location + m.length, length: range.length))
+    }
+
+    /// The word around a caret strictly inside it (word characters on both sides).
+    private func wordRange(in ns: NSString, around loc: Int) -> NSRange? {
+        func isWord(_ i: Int) -> Bool {
+            guard i >= 0, i < ns.length, let scalar = Unicode.Scalar(ns.character(at: i)) else { return false }
+            return CharacterSet.alphanumerics.contains(scalar) || scalar == "'" || scalar == "’"
+        }
+        guard isWord(loc - 1), isWord(loc) else { return nil }
+        var start = loc, end = loc
+        while isWord(start - 1) { start -= 1 }
+        while isWord(end) { end += 1 }
+        return NSRange(location: start, length: end - start)
     }
 
     private func wrapLines(_ ns: NSString, _ range: NSRange) -> EmphasisEdit {

@@ -100,6 +100,9 @@ struct WritingCommands: Commands {
             Toggle("Typewriter Scrolling", isOn: Binding(
                 get: { Preferences.shared.typewriterScrolling },
                 set: { Preferences.shared.typewriterScrolling = $0 }))
+            Toggle("Show Markdown Markers", isOn: Binding(
+                get: { Preferences.shared.showsMarkdownMarkers },
+                set: { Preferences.shared.showsMarkdownMarkers = $0 }))
             Divider()
             Picker("Typeface", selection: Binding(
                 get: { Preferences.shared.typeface },

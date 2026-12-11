@@ -1,9 +1,9 @@
 import AppKit
 import WritingCore
 
-/// Applies live light-Markdown styling to a block's text storage:
-/// bold/italic fonts on the content, markers stay visible in `inkFaint`
-/// (iA Writer style, SPEC §5.12).
+/// Applies live light-Markdown styling to a block's text storage: bold/italic fonts on
+/// the content. Markers are hidden (rendered-only, the default, SPEC §11) or shown in
+/// `inkFaint` when `style.showsMarkers` is on (iA Writer style, SPEC §5.12).
 enum MarkdownStyler {
     static func apply(_ style: TextStyle, to storage: NSTextStorage,
                       color: NSColor = Theme.ink, markerColor: NSColor = Theme.inkFaint) {
@@ -30,6 +30,11 @@ enum MarkdownStyler {
         for r in bold.subtracting(both).rangeView { storage.addAttribute(.font, value: style.boldFont, range: NSRange(r)) }
         for r in italic.subtracting(both).rangeView { storage.addAttribute(.font, value: style.italicFont, range: NSRange(r)) }
         for r in both.rangeView { storage.addAttribute(.font, value: style.boldItalicFont, range: NSRange(r)) }
-        for r in markers.rangeView { storage.addAttribute(.foregroundColor, value: markerColor, range: NSRange(r)) }
+        if style.showsMarkers {
+            for r in markers.rangeView { storage.addAttribute(.foregroundColor, value: markerColor, range: NSRange(r)) }
+        } else {
+            let hidden: [NSAttributedString.Key: Any] = [.font: style.hiddenMarkerFont, .foregroundColor: NSColor.clear]
+            for r in markers.rangeView { storage.addAttributes(hidden, range: NSRange(r)) }
+        }
     }
 }

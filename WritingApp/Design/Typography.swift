@@ -57,15 +57,21 @@ final class Preferences {
         didSet { UserDefaults.standard.set(typewriterScrolling, forKey: "typewriterScrolling") }
     }
 
+    /// Show the `**` / `*` markers (faint) instead of only the rendered emphasis (SPEC §11).
+    var showsMarkdownMarkers: Bool {
+        didSet { UserDefaults.standard.set(showsMarkdownMarkers, forKey: "showsMarkdownMarkers") }
+    }
+
     private init() {
         let defaults = UserDefaults.standard
         typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .sans
         let size = defaults.double(forKey: "textSize")
         textSize = size == 0 ? Self.defaultTextSize : min(max(CGFloat(size), Self.minTextSize), Self.maxTextSize)
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
+        showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
     }
 
-    var textStyle: TextStyle { TextStyle(typeface: typeface, size: textSize) }
+    var textStyle: TextStyle { TextStyle(typeface: typeface, size: textSize, showsMarkers: showsMarkdownMarkers) }
 
     /// ⌘+ / ⌘− / ⌘0 (SPEC §6): 1 pt steps within 12–24 pt.
     func makeTextBigger() { textSize = min(textSize + 1, Self.maxTextSize) }
@@ -80,6 +86,8 @@ final class Preferences {
 struct TextStyle: Equatable {
     let typeface: Typeface
     let size: CGFloat
+    /// `false`: markers are hidden and only the rendered bold/italic shows (the default).
+    var showsMarkers = false
 
     var font: NSFont { typeface.font(size: size) }
     var boldFont: NSFont { typeface.font(size: size, weight: Typeface.boldWeight) }
@@ -112,6 +120,9 @@ struct TextStyle: Equatable {
     }
 
     var baseAttributes: [NSAttributedString.Key: Any] { attributes(color: Theme.ink) }
+
+    /// Hidden markers: a vanishingly small, transparent glyph (the characters stay in the text).
+    var hiddenMarkerFont: NSFont { typeface.font(size: 0.1) }
 
     func attributes(color: NSColor) -> [NSAttributedString.Key: Any] {
         [.font: font, .foregroundColor: color, .paragraphStyle: paragraphStyle, .baselineOffset: baselineOffset]

@@ -508,7 +508,52 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
+        // Never type in the hidden markers' invisible font (it would also shrink the caret).
+        if !style.showsMarkers, let font = textView.typingAttributes[.font] as? NSFont, font.pointSize < 1 {
+            textView.typingAttributes = style.baseAttributes
+        }
         delegate?.blockSelectionDidChange(self)
+    }
+
+    // MARK: Hidden markers (SPEC §11): the cursor skips them, edits keep them paired.
+
+    private var isRewritingEdit = false
+
+    func textView(_ textView: NSTextView, willChangeSelectionFromCharacterRange old: NSRange,
+                  toCharacterRange new: NSRange) -> NSRange {
+        guard !style.showsMarkers, textView === self.textView, !isRewritingEdit else { return new }
+        let markers = HiddenMarkers(text: textView.string)
+        guard !markers.isEmpty else { return new }
+        if new.length > 0 { return markers.snapSelection(new) }
+        let arrows: Set<NSEvent.SpecialKey> = [.leftArrow, .rightArrow, .upArrow, .downArrow]
+        let event = NSApp.currentEvent
+        let keyboard = event?.type == .keyDown && event?.specialKey.map(arrows.contains) == true
+        let from = keyboard && old.length > 0 ? (new.location > old.location ? NSMaxRange(old) : old.location) : old.location
+        return NSRange(location: markers.snapCaret(from: from, to: new.location, keyboard: keyboard), length: 0)
+    }
+
+    func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
+        guard !style.showsMarkers, !isRewritingEdit, let replacement = replacementString,
+              let edit = HiddenMarkers(text: textView.string).balancedEdit(replacing: range, with: replacement),
+              let storage = textView.textStorage else { return true }
+        isRewritingEdit = true
+        defer { isRewritingEdit = false }
+        guard textView.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return false }
+        storage.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: style.baseAttributes))
+        textView.setSelectedRange(NSRange(location: edit.caret, length: 0))
+        textView.didChangeText()
+        return false
+    }
+
+    /// Backspace / Delete next to hidden markers delete the visible character beyond them.
+    private func skipHiddenMarkersBeforeDeleting(forward: Bool) {
+        guard !style.showsMarkers else { return }
+        let selection = textView.selectedRange()
+        guard selection.length == 0 else { return }
+        let markers = HiddenMarkers(text: textView.string)
+        guard !markers.isEmpty else { return }
+        let p = markers.skipHidden(from: selection.location, forward: forward)
+        if p != selection.location { textView.setSelectedRange(NSRange(location: p, length: 0)) }
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -521,6 +566,12 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
                 delegate?.blockRequestsSplit(self, at: selection.location)
                 return true
             }
+            return false
+        case #selector(NSResponder.deleteBackward(_:)):
+            skipHiddenMarkersBeforeDeleting(forward: false)
+            return false
+        case #selector(NSResponder.deleteForward(_:)):
+            skipHiddenMarkersBeforeDeleting(forward: true)
             return false
         case #selector(NSResponder.cancelOperation(_:)), #selector(NSResponder.complete(_:)):
             // Esc leaves block editing (SPEC §5.19, §11) instead of word completion.
