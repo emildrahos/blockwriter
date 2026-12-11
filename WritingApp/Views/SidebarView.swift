@@ -108,7 +108,6 @@ struct SidebarView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background { Color.paperSunken.ignoresSafeArea(edges: .top) }   // up under the toolbar
         .environment(\.defaultMinListRowHeight, 30)
     }
 

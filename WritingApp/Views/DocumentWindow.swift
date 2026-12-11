@@ -1,8 +1,9 @@
 import SwiftUI
 import WritingCore
 
-/// The content of one document window: sidebar · canvas (inspector in M2).
-/// A custom layout rather than NavigationSplitView, so the panes read as paper (SPEC §11).
+/// The content of one document window, laid out like Apple Notes (SPEC §11): a native
+/// split view (sidebar · editing area) with an inspector column. Each column owns its
+/// part of the toolbar, so buttons sit only above the column they belong to.
 struct DocumentWindow: View {
     let store: DocumentStore
     @Environment(\.undoManager) private var undoManager
@@ -16,173 +17,127 @@ struct DocumentWindow: View {
     static let sidebarWidth: CGFloat = 230
     static let inspectorWidth: CGFloat = 260
 
+    private var sidebarVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding(
+            get: { store.showsSidebar && !focusMode ? .all : .detailOnly },
+            set: { store.showsSidebar = $0 != .detailOnly }
+        )
+    }
+
+    private var inspectorPresented: Binding<Bool> {
+        Binding(get: { store.showsInspector && !focusMode }, set: { store.showsInspector = $0 })
+    }
+
     var body: some View {
+        NavigationSplitView(columnVisibility: sidebarVisibility) {
+            SidebarView(store: store)
+                .navigationSplitViewColumnWidth(min: 190, ideal: Self.sidebarWidth, max: 340)
+        } detail: {
+            editingArea
+                .inspector(isPresented: inspectorPresented) {
+                    InspectorView(store: store)
+                        .inspectorColumnWidth(min: 240, ideal: Self.inspectorWidth, max: 380)
+                }
+        }
+        .frame(minWidth: 620, minHeight: 420)
+        .preferredColorScheme(.light)
+        .toolbar { toolbarContent }
+        .focusedSceneValue(\.documentStore, store)
+        .onAppear { store.undoManager = undoManager }
+        .onChange(of: undoManager) { _, new in store.undoManager = new }
+    }
+
+    private var editingArea: some View {
         VStack(spacing: 0) {
             if let version = store.newerSchemaVersion {
                 ReadOnlyBanner(version: version)
             }
-            HStack(spacing: 0) {
-                if store.showsSidebar && !focusMode {
-                    // The hairline belongs to the panel, so it slides with it (no stray line mid-animation).
-                    SidebarView(store: store)
-                        .frame(width: Self.sidebarWidth)
-                        .overlay(alignment: .trailing) { PanelEdge() }
-                        .transition(.move(edge: .leading))
+            ZStack {
+                // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
+                CanvasRepresentable(store: store, style: preferences.textStyle)
+                    .opacity(store.isReadMode ? 0 : 1)
+                    .allowsHitTesting(!store.isReadMode)
+                if store.isReadMode {
+                    ReadModeRepresentable(store: store, style: preferences.textStyle)
                 }
-                VStack(spacing: 0) {
-                    EditorBar(store: store)
-                    ZStack {
-                        // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
-                        CanvasRepresentable(store: store, style: preferences.textStyle)
-                            .opacity(store.isReadMode ? 0 : 1)
-                            .allowsHitTesting(!store.isReadMode)
-                        if store.isReadMode {
-                            ReadModeRepresentable(store: store, style: preferences.textStyle)
-                        }
-                    }
-                    .overlay(alignment: .top) {
-                        if store.isFindVisible && !store.isReadMode {
-                            FindBar(store: store)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                        }
+            }
+            .overlay(alignment: .top) {
+                if store.isFindVisible && !store.isReadMode {
+                    FindBar(store: store)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .leading) {
+                if focusMode && store.showsSidebar {
+                    EdgePeek(isShown: $peekSidebar, edge: .leading) {
+                        SidebarView(store: store)
+                            .frame(width: Self.sidebarWidth)
+                            .background(Color.paperSunken)
+                            .overlay(alignment: .trailing) { PanelEdge() }
                     }
                 }
-                .overlay(alignment: .leading) {
-                    if focusMode && store.showsSidebar {
-                        EdgePeek(isShown: $peekSidebar, edge: .leading) {
-                            SidebarView(store: store)
-                                .frame(width: Self.sidebarWidth)
-                                .overlay(alignment: .trailing) { PanelEdge() }
-                        }
+            }
+            .overlay(alignment: .trailing) {
+                if focusMode && store.showsInspector {
+                    EdgePeek(isShown: $peekInspector, edge: .trailing) {
+                        InspectorView(store: store)
+                            .frame(width: Self.inspectorWidth)
+                            .background(Color.paperSunken)
+                            .overlay(alignment: .leading) { PanelEdge() }
                     }
-                }
-                .overlay(alignment: .trailing) {
-                    if focusMode && store.showsInspector {
-                        EdgePeek(isShown: $peekInspector, edge: .trailing) {
-                            InspectorView(store: store)
-                                .frame(width: Self.inspectorWidth)
-                                .overlay(alignment: .leading) { PanelEdge() }
-                        }
-                    }
-                }
-                if store.showsInspector && !focusMode {
-                    InspectorView(store: store)
-                        .frame(width: Self.inspectorWidth)
-                        .overlay(alignment: .leading) { PanelEdge() }
-                        .transition(.move(edge: .trailing))
                 }
             }
             if !focusMode {
                 FooterView(store: store)
             }
         }
+        .background(Color.paper)
         .animation(.easeInOut(duration: 0.2), value: focusMode)
         .animation(.easeOut(duration: 0.15), value: store.isFindVisible)
-        .background(Color.paper)
-        .frame(minWidth: 620, minHeight: 420)
-        // No toolbar backdrop: the sidebar and inspector colours reach the top of the window.
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        .preferredColorScheme(.light)
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button {
-                    toggleSidebar()
-                } label: {
-                    Image(systemName: "sidebar.left")
-                }
-                .help("Toggle Sidebar (⌃⌘S)")
-            }
-        }
-        .focusedSceneValue(\.documentStore, store)
-        .onAppear { store.undoManager = undoManager }
-        .onChange(of: undoManager) { _, new in store.undoManager = new }
     }
 
-    private func toggleSidebar() {
-        withAnimation(.easeInOut(duration: 0.2)) { store.showsSidebar.toggle() }
-    }
-}
-
-/// The action bar at the top of the editing area (SPEC §11): block actions, versions,
-/// and view toggles. Each mirrors a menu item. Its buttons never take keyboard focus,
-/// so the cursor position in the block is kept.
-private struct EditorBar: View {
-    let store: DocumentStore
-    @State private var isHovered = false
-
-    private var canEdit: Bool { !store.isReadOnly && !store.isReadMode }
-    private var hasFocus: Bool { canEdit && store.focusedBlockID != nil }
-
-    var body: some View {
-        HStack(spacing: 2) {
-            Spacer(minLength: 0)
-            BarButton("New Block Below", systemImage: "plus.rectangle") { store.insertBlockBelowFocused() }
+    /// Notes-style grouped toolbar over the editing area: block actions · versions · view.
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        let canEdit = !store.isReadOnly && !store.isReadMode
+        let hasFocus = canEdit && store.focusedBlockID != nil
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { store.insertBlockBelowFocused() } label: { Label("New Block", systemImage: "plus.rectangle") }
+                .help("New Block Below")
                 .disabled(!canEdit)
-            BarButton("Split Block at Cursor (⌘↩)", systemImage: "scissors") { store.splitFocusedBlock() }
+            Button { store.splitFocusedBlock() } label: { Label("Split", systemImage: "scissors") }
+                .help("Split Block at Cursor (⌘↩)")
                 .disabled(!hasFocus)
-            BarButton("Merge with Next Block (⇧⌘J)", systemImage: "arrow.down.and.line.horizontal.and.arrow.up") {
-                store.mergeFocusedWithNext()
+            Button { store.mergeFocusedWithNext() } label: {
+                Label("Merge", systemImage: "arrow.down.and.line.horizontal.and.arrow.up")
             }
+            .help("Merge with Next Block (⇧⌘J)")
             .disabled(!hasFocus || !store.canMergeWithNext)
-            BarButton("Move Block to Trash (⇧⌘⌫)", systemImage: "trash") { store.trashFocusedBlock() }
+            Button { store.trashFocusedBlock() } label: { Label("Move to Trash", systemImage: "trash") }
+                .help("Move Block to Trash (⇧⌘⌫)")
                 .disabled(!hasFocus)
-            BarDivider()
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
             VersionToolbarMenu(store: store)
                 .disabled(store.isReadMode)
-            BarDivider()
-            BarButton("Focus Mode (⇧⌘F)", systemImage: "scope", isOn: store.isFocusMode) { store.toggleFocusMode() }
-                .disabled(store.isReadOnly)
-            BarButton("Read Mode (⇧⌘E)", systemImage: "book", isOn: store.isReadMode) { store.toggleReadMode() }
-            BarButton("Inspector (⌥⌘I)", systemImage: "sidebar.right", isOn: store.showsInspector) {
-                withAnimation(.easeInOut(duration: 0.2)) { store.showsInspector.toggle() }
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItemGroup(placement: .primaryAction) {
+            Toggle(isOn: Binding(get: { store.isFocusMode }, set: { _ in store.toggleFocusMode() })) {
+                Label("Focus Mode", systemImage: "scope")
             }
+            .help("Focus Mode (⇧⌘F)")
+            .disabled(store.isReadOnly)
+            Toggle(isOn: Binding(get: { store.isReadMode }, set: { _ in store.toggleReadMode() })) {
+                Label("Read Mode", systemImage: "book")
+            }
+            .help("Read Mode (⇧⌘E)")
+            Toggle(isOn: Binding(get: { store.showsInspector }, set: { store.showsInspector = $0 })) {
+                Label("Inspector", systemImage: "sidebar.right")
+            }
+            .help("Inspector (⌥⌘I)")
         }
-        .padding(.horizontal, 12)
-        .frame(height: 38)
-        // Quiet in focus mode until the pointer comes near.
-        .opacity(store.isFocusMode && !isHovered ? 0.3 : 1)
-        .animation(.easeInOut(duration: 0.2), value: isHovered)
-        .onHover { isHovered = $0 }
-    }
-}
-
-private struct BarButton: View {
-    let help: String
-    let systemImage: String
-    var isOn = false
-    let action: () -> Void
-    @State private var isHovered = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    init(_ help: String, systemImage: String, isOn: Bool = false, action: @escaping () -> Void) {
-        self.help = help
-        self.systemImage = systemImage
-        self.isOn = isOn
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 14))
-                .frame(width: 30, height: 26)
-                .foregroundStyle(isOn ? Color.ink : Color.inkSecondary)
-                .background(RoundedRectangle(cornerRadius: 6)
-                    .fill(isOn ? Color.hairline : (isHovered && isEnabled ? Color.hairline.opacity(0.6) : .clear)))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.35)
-        .focusable(false)
-        .help(help)
-        .accessibilityLabel(help)
-        .onHover { isHovered = $0 }
-    }
-}
-
-private struct BarDivider: View {
-    var body: some View {
-        Rectangle().fill(Color.hairline).frame(width: 1, height: 16).padding(.horizontal, 6)
     }
 }
 
@@ -204,14 +159,8 @@ private struct VersionToolbarMenu: View {
             Button("Next Version") { store.switchFocusedVersion(by: 1) }
                 .disabled(block == nil || !store.canSwitchFocusedVersion(by: 1))
         } label: {
-            Image(systemName: "square.stack")
-                .font(.system(size: 14))
-                .foregroundStyle(Color.inkSecondary)
+            Label("Versions", systemImage: "square.stack")
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.visible)
-        .fixedSize()
-        .padding(.horizontal, 4)
         .help("Versions")
         .disabled(block == nil)
     }
