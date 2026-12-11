@@ -198,6 +198,24 @@ struct VersionCanvasTests {
         #expect(store.focusedBlockID == nil && !store.isEditing)
     }
 
+    @Test func onlyTheBlockUnderThePointerIsHovered() async throws {
+        let (store, undo) = try await TestSupport.store(["One", "Two", "Three"])
+        let scroll = TestSupport.canvas(for: store)
+        let canvas = scroll.canvas
+        let views = canvas.blockViews
+        canvas.updateHover(at: NSPoint(x: views[0].frame.midX, y: views[0].frame.midY))
+        #expect(views.map(\.isHovered) == [true, false, false])
+        canvas.updateHover(at: NSPoint(x: views[2].frame.midX, y: views[2].frame.midY))
+        #expect(views.map(\.isHovered) == [false, false, true])
+        // Blocks move under a still pointer: the hover follows (no stale hovered blocks).
+        store.focusDidChange(to: store.document.blocks[0].id, editing: true)
+        TestSupport.step(undo) { store.insertBlockBelowFocused() }
+        TestSupport.sync(scroll, store)
+        #expect(canvas.blockViews.filter(\.isHovered).count <= 1)
+        canvas.updateHover(at: nil)                                   // pointer left the canvas
+        #expect(canvas.blockViews.allSatisfy { !$0.isHovered })
+    }
+
     @Test func sidebarClickSelectsThenEdits() async throws {
         let (store, _) = try await TestSupport.store(["One", "Two"])
         let id = store.document.blocks[1].id

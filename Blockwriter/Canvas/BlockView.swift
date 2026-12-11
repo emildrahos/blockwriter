@@ -116,8 +116,9 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     private(set) var presentation: BlockPresentation
     private var referenceHeight: CGFloat = 0
     private var separatorY: CGFloat?
-    private var hoverArea: NSTrackingArea?
-    private var isHovered = false {
+    /// Set by the canvas, which tracks the pointer for all blocks at once: per-block
+    /// enter/exit events get lost when blocks move under a still pointer.
+    var isHovered = false {
         didSet { if isHovered != oldValue { updateControls(); needsDisplay = true } }
     }
 
@@ -356,14 +357,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     // MARK: Hover controls
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverArea { removeTrackingArea(hoverArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        hoverArea = area
-    }
+
 
     /// A click in the block's padding selects an unfocused block and edits a focused one;
     /// clicks in the margins fall through to the canvas, which clears the focus.
@@ -379,8 +373,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         }
     }
 
-    override func mouseEntered(with event: NSEvent) { isHovered = true }
-    override func mouseExited(with event: NSEvent) { isHovered = false }
 
     private func updateControls(animated: Bool = true) {
         let handleAlpha: CGFloat = isHovered ? 1 : 0

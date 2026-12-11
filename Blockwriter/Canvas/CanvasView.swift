@@ -246,6 +246,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         } else {
             for (view, frame) in frames where view.frame != frame { view.frame = frame }
         }
+        refreshHover()
     }
 
     /// Places the "Parked" divider (if there are parked blocks); returns the next y.
@@ -452,10 +453,31 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        updatePlusButton(at: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        updatePlusButton(at: point)
+        updateHover(at: point)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        refreshHover()
+    }
+
+    /// Exactly one block (the one under the pointer) shows its hover controls.
+    func updateHover(at point: NSPoint?) {
+        let hovered = point.flatMap { p in blockViews.first { !$0.isHidden && $0.frame.contains(p) } }
+        for view in blockViews { view.isHovered = view === hovered }
+    }
+
+    /// Re-evaluates hover after blocks moved or the view scrolled under a still pointer.
+    private func refreshHover() {
+        guard let window, window.isKeyWindow else { updateHover(at: nil); return }
+        let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        updateHover(at: visibleRect.contains(point) ? point : nil)
     }
 
     override func mouseExited(with event: NSEvent) {
+        updateHover(at: nil)
         plusIndex = nil
         plusButton.isHidden = true
     }
