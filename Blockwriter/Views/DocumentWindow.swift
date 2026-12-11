@@ -59,15 +59,17 @@ struct DocumentWindow: View {
             }
             ZStack {
                 // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
+                // Text scrolls up under the toolbar; AppKit insets the content and draws the
+                // system's soft (glass) scroll edge there.
                 CanvasRepresentable(store: store, style: preferences.textStyle)
+                    .ignoresSafeArea(.container, edges: .top)
                     .opacity(store.isReadMode ? 0 : 1)
                     .allowsHitTesting(!store.isReadMode)
                 if store.isReadMode {
                     ReadModeRepresentable(store: store, style: preferences.textStyle)
+                        .ignoresSafeArea(.container, edges: .top)
                 }
             }
-            // Soft top edge: text fades out as it scrolls under the toolbar, like Notes.
-            .overlay(alignment: .top) { ScrollEdgeFade() }
             .overlay(alignment: .top) {
                 if store.isFindVisible && !store.isReadMode {
                     FindBar(store: store)
@@ -100,6 +102,7 @@ struct DocumentWindow: View {
         }
         // Paper runs up under the toolbar, like Notes' page (no white title-bar band).
         .background { Color.paper.ignoresSafeArea() }
+        .background { WindowPaper(theme: preferences.themeFamily) }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .animation(.easeInOut(duration: 0.2), value: focusMode)
         .animation(.easeOut(duration: 0.15), value: store.isFindVisible)
@@ -222,16 +225,29 @@ private struct ReadOnlyBanner: View {
     }
 }
 
-/// A paper-coloured gradient over the top of the editing area (never hit-tested).
-struct ScrollEdgeFade: View {
-    static let height: CGFloat = 28
+/// Paints the window itself in the paper colour, so the strip under the toolbar is
+/// paper in every layout (sidebar or inspector hidden) and theme.
+struct WindowPaper: NSViewRepresentable {
+    /// Only here so a theme change calls `updateNSView`.
+    let theme: ThemeFamily
 
-    var body: some View {
-        LinearGradient(stops: [.init(color: .paper, location: 0),
-                               .init(color: .paper.opacity(0.85), location: 0.3),
-                               .init(color: .paper.opacity(0), location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-            .frame(height: Self.height)
-            .allowsHitTesting(false)
+    func makeNSView(context: Context) -> NSView { Probe() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        (view as? Probe)?.apply()
+    }
+
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        func apply() {
+            guard let window else { return }
+            window.backgroundColor = Theme.paper
+            window.contentView?.needsDisplay = true
+            window.invalidateShadow()
+        }
     }
 }
