@@ -44,7 +44,7 @@ struct DocumentWindow: View {
                     InspectorView(store: store)
                         .inspectorColumnWidth(min: 240, ideal: Self.inspectorWidth, max: 380)
                         // The panel runs up under the toolbar like the sidebar (not the page colour).
-                        .background { Color(nsColor: .windowBackgroundColor).ignoresSafeArea(.container, edges: .top) }
+                        .background { PanelMaterial().ignoresSafeArea(.container, edges: .top) }
                 }
         }
         .frame(minWidth: 620, minHeight: 420)
@@ -259,4 +259,18 @@ struct ScrollEdgeGlass: View {
             Spacer(minLength: 0)
         }
     }
+}
+
+/// The sidebar's own material (vibrant, behind the window), for the inspector panel so it
+/// matches the sidebar and runs up under the toolbar.
+struct PanelMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
