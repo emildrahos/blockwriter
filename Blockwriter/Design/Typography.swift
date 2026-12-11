@@ -71,6 +71,45 @@ enum BlockWidth: String, CaseIterable, Identifiable {
     }
 }
 
+/// When the previous version shows under a block (Settings ▸ Editor).
+enum ReferenceDisplay: String, CaseIterable, Identifiable {
+    case whileEditing, whenSelected, always, never
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .whileEditing: "While editing"
+        case .whenSelected: "When selected"
+        case .always: "Always"
+        case .never: "Never"
+        }
+    }
+
+    /// Whether a block in this focus state shows its reference.
+    func shows(focused: Bool, editing: Bool) -> Bool {
+        switch self {
+        case .whileEditing: focused && editing
+        case .whenSelected: focused
+        case .always: true
+        case .never: false
+        }
+    }
+}
+
+/// How strongly focus mode dims the other blocks (Settings ▸ Editor).
+enum FocusDimming: String, CaseIterable, Identifiable {
+    case subtle, medium, strong
+    var id: String { rawValue }
+    var displayName: String { rawValue.capitalized }
+    /// Opacity of the dimmed blocks.
+    var alpha: CGFloat {
+        switch self {
+        case .subtle: 0.55
+        case .medium: 0.3
+        case .strong: 0.12
+        }
+    }
+}
+
 /// App-wide preferences (SPEC §11): text appearance and editor switches, edited in
 /// Settings (⌘,) and partly in the View menu. Stored in `UserDefaults`.
 @Observable
@@ -114,6 +153,14 @@ final class Preferences {
 
     var typewriterScrolling: Bool {
         didSet { UserDefaults.standard.set(typewriterScrolling, forKey: "typewriterScrolling") }
+    }
+
+    var referenceDisplay: ReferenceDisplay {
+        didSet { UserDefaults.standard.set(referenceDisplay.rawValue, forKey: "referenceDisplay") }
+    }
+
+    var focusDimming: FocusDimming {
+        didSet { UserDefaults.standard.set(focusDimming.rawValue, forKey: "focusDimming") }
     }
 
     /// Settings ▸ Appearance.
@@ -166,6 +213,8 @@ final class Preferences {
         blockWidth = BlockWidth(rawValue: defaults.string(forKey: "blockWidth") ?? "") ?? .medium
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
         showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
+        referenceDisplay = ReferenceDisplay(rawValue: defaults.string(forKey: "referenceDisplay") ?? "") ?? .whileEditing
+        focusDimming = FocusDimming(rawValue: defaults.string(forKey: "focusDimming") ?? "") ?? .medium
         themeFamily = ThemeFamily(rawValue: defaults.string(forKey: "themeFamily") ?? "") ?? .warm
         appearanceMode = AppearanceMode(rawValue: defaults.string(forKey: "appearanceMode") ?? "") ?? .light
         usesSystemAccent = defaults.bool(forKey: "usesSystemAccent")

@@ -36,7 +36,7 @@ struct WritingToolsTests {
         #expect(store.isFocusMode && store.document.settings.focusMode)
         TestSupport.sync(scroll, store)
         let alphas = scroll.canvas.blockViews.map(\.alphaValue)
-        #expect(alphas == [BlockView.focusModeAlpha, 1, BlockView.focusModeAlpha])
+        #expect(alphas == [FocusDimming.medium.alpha, 1, FocusDimming.medium.alpha])
         // The current find match's block is not dimmed.
         store.showFind()
         store.findQuery = "C"

@@ -149,6 +149,43 @@ struct SettingsTests {
         #expect(reports == [false, true, false])
     }
 
+    @Test func referenceDisplayDecidesWhenThePreviousVersionShows() async throws {
+        let (store, undo) = try await TestSupport.store(["First", "Second"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        let scroll = TestSupport.canvas(for: store)
+        func shown(_ display: ReferenceDisplay, editing: Bool) -> Bool {
+            store.focusDidChange(to: id, editing: editing)
+            var state = TestSupport.state(store)
+            state.referenceDisplay = display
+            scroll.canvas.sync(state)
+            return scroll.canvas.blockViews.first { $0.blockID == id }?.presentation.reference != nil
+        }
+        #expect(shown(.whileEditing, editing: true) && !shown(.whileEditing, editing: false))
+        #expect(shown(.whenSelected, editing: false))
+        #expect(shown(.always, editing: false))
+        store.focusDidChange(to: store.document.blocks[1].id, editing: true)
+        var state = TestSupport.state(store)
+        state.referenceDisplay = .always
+        scroll.canvas.sync(state)
+        #expect(scroll.canvas.blockViews[0].presentation.reference != nil)     // not focused, still shown
+        #expect(!shown(.never, editing: true))
+    }
+
+    @Test func focusDimmingSetsTheDimmedOpacity() async throws {
+        let (store, undo) = try await TestSupport.store(["One", "Two"])
+        store.focusDidChange(to: store.document.blocks[0].id, editing: true)
+        TestSupport.step(undo) { store.toggleFocusMode() }
+        let scroll = TestSupport.canvas(for: store)
+        var state = TestSupport.state(store)
+        state.focusDimming = .strong
+        scroll.canvas.sync(state)
+        let other = scroll.canvas.blockViews[1]
+        #expect(other.isDimmedByFocusMode && other.focusModeAlpha == FocusDimming.strong.alpha)
+        #expect(FocusDimming.subtle.alpha > FocusDimming.medium.alpha && FocusDimming.medium.alpha > FocusDimming.strong.alpha)
+    }
+
     /// Renders the window in every theme and mode, and the Appearance tab, when RENDER=1.
     @Test func renderThemes() async throws {
         guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }

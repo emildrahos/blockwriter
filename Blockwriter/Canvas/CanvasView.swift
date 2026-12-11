@@ -52,6 +52,8 @@ struct CanvasState {
     var focusMode: Bool = false
     /// Typewriter scrolling: the cursor line stays vertically centred.
     var typewriter: Bool = false
+    var referenceDisplay: ReferenceDisplay = .whileEditing
+    var focusDimming: FocusDimming = .medium
     /// Find (SPEC §5.17): live matches, the current one, and a one-shot scroll request.
     var findMatches: [FindMatch] = []
     var findCurrent: FindMatch?
@@ -149,9 +151,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         ordered.reserveCapacity(state.blocks.count + state.parked.count)
         let shownParked = state.showsParked ? state.parked : []
         for (block, isParked) in state.blocks.map({ ($0, false) }) + shownParked.map({ ($0, true) }) {
-            // The reference shows only while the block is being edited (SPEC §11).
-            let editingThis = state.isEditing && block.id == state.focusedBlockID
-            let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences || !editingThis)
+            // By default the reference shows only while the block is being edited (SPEC §11).
+            let focusedThis = block.id == state.focusedBlockID
+            let shown = state.referenceDisplay.shows(focused: focusedThis, editing: focusedThis && state.isEditing)
+            let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences || !shown)
             let view: BlockView
             if let existing = remaining.removeValue(forKey: block.id) {
                 view = existing
@@ -193,7 +196,8 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             view.isDimmedByFocusMode = dimOthers && view.blockID != state.focusedBlockID
                 && view.blockID != state.findCurrent?.blockID
         }
-        shelfHeader.alphaValue = dimOthers ? BlockView.focusModeAlpha : 1
+        for view in blockViews { view.focusModeAlpha = state.focusDimming.alpha }
+        shelfHeader.alphaValue = dimOthers ? state.focusDimming.alpha : 1
         focusMode = state.focusMode
         if focusMode { plusButton.isHidden = true }
 
@@ -624,6 +628,8 @@ struct CanvasRepresentable: NSViewRepresentable {
             showsParked: store.showsParkedShelf,
             focusMode: store.isFocusMode,
             typewriter: Preferences.shared.typewriterScrolling,
+            referenceDisplay: Preferences.shared.referenceDisplay,
+            focusDimming: Preferences.shared.focusDimming,
             findMatches: store.findMatches,
             findCurrent: store.findCurrent,
             findReveal: store.findReveal

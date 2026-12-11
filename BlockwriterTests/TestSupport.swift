@@ -35,15 +35,22 @@ enum TestSupport {
 
     static func sync(_ scroll: CanvasScrollView, _ store: DocumentStore, style: TextStyle = TextStyle(typeface: .sans, size: 15),
                      typewriter: Bool = false) {
-        scroll.canvas.sync(CanvasState(blocks: store.document.blocks, focusedBlockID: store.focusedBlockID,
-                                       isEditing: store.isEditing, focusRequest: store.focusRequest,
-                                       style: style, editable: !store.isReadOnly,
-                                       hideAllReferences: store.document.settings.hideAllReferences,
-                                       parked: store.document.parked, showsParked: store.showsParkedShelf,
-                                       focusMode: store.isFocusMode, typewriter: typewriter,
-                                       findMatches: store.findMatches, findCurrent: store.findCurrent,
-                                       findReveal: store.findReveal))
+        scroll.canvas.sync(state(store, style: style, typewriter: typewriter))
     }
+
+    /// The canvas state the app would build (fixed style, default editor settings).
+    static func state(_ store: DocumentStore, style: TextStyle = TextStyle(typeface: .sans, size: 15),
+                      typewriter: Bool = false) -> CanvasState {
+        CanvasState(blocks: store.document.blocks, focusedBlockID: store.focusedBlockID,
+                    isEditing: store.isEditing, focusRequest: store.focusRequest,
+                    style: style, editable: !store.isReadOnly,
+                    hideAllReferences: store.document.settings.hideAllReferences,
+                    parked: store.document.parked, showsParked: store.showsParkedShelf,
+                    focusMode: store.isFocusMode, typewriter: typewriter,
+                    findMatches: store.findMatches, findCurrent: store.findCurrent,
+                    findReveal: store.findReveal)
+    }
+
 }
 
 extension DocumentStore {

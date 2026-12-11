@@ -127,6 +127,21 @@ struct EditorSettingsView: View {
                 Text("Show Markdown markers")
                 Text("Shows the ** and * around bold and italic text instead of hiding them.")
             }
+            Section {
+                Picker(selection: $prefs.referenceDisplay) {
+                    ForEach(ReferenceDisplay.allCases) { Text($0.displayName).tag($0) }
+                } label: {
+                    Text("Show previous version")
+                    Text("Under a block that has more than one version. View ▸ Hide All References still hides them per document.")
+                }
+                Picker(selection: $prefs.focusDimming) {
+                    ForEach(FocusDimming.allCases) { Text($0.displayName).tag($0) }
+                } label: {
+                    Text("Focus mode dimming")
+                    Text("How faint the other blocks get in focus mode.")
+                }
+                .pickerStyle(.segmented)
+            }
         }
         .formStyle(.grouped)
         .scrollDisabled(true)

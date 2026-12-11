@@ -139,10 +139,13 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         didSet { if isDimmedByFocusMode != oldValue { updateDimming(animated: true) } }
     }
 
-    static let focusModeAlpha: CGFloat = 0.3
+    /// Opacity while dimmed by focus mode (Settings ▸ Editor ▸ Focus mode dimming).
+    var focusModeAlpha: CGFloat = FocusDimming.medium.alpha {
+        didSet { if focusModeAlpha != oldValue { updateDimming(animated: true) } }
+    }
 
     private func updateDimming(animated: Bool = false) {
-        let alpha: CGFloat = isDimmedByFocusMode ? Self.focusModeAlpha : (isParked && focusState == .none) ? 0.6 : 1
+        let alpha: CGFloat = isDimmedByFocusMode ? focusModeAlpha : (isParked && focusState == .none) ? 0.6 : 1
         guard alphaValue != alpha else { return }
         if animated, window?.isVisible == true {
             NSAnimationContext.runAnimationGroup { context in
