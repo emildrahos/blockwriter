@@ -7,7 +7,7 @@ DERIVED   := build/DerivedData
 APP       := $(DERIVED)/Build/Products/Debug/Blockwriter.app
 XCB       := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS' -derivedDataPath $(DERIVED)
 
-.PHONY: gen build test core-test run clean
+.PHONY: gen build test core-test run release clean
 
 gen:
 	xcodegen generate --quiet
@@ -26,6 +26,16 @@ core-test:
 run: build
 	@pkill -x Blockwriter && sleep 1 || true
 	open $(APP)
+
+# Release build for another Mac: Apple silicon (macOS 27 is arm64-only), ad-hoc signed,
+# zipped to build/Blockwriter.zip. Not notarized: confirm on first open (see CLAUDE.md).
+RELEASE_APP := $(DERIVED)/Build/Products/Release/Blockwriter.app
+release: gen
+	$(XCB) -quiet -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+	codesign --verify --deep --strict $(RELEASE_APP)
+	rm -f build/Blockwriter.zip
+	ditto -c -k --keepParent $(RELEASE_APP) build/Blockwriter.zip
+	@echo "→ build/Blockwriter.zip"
 
 clean:
 	rm -rf build $(PROJECT)

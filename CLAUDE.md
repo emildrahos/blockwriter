@@ -11,6 +11,7 @@ make build      # gen + xcodebuild Debug build into build/DerivedData
 make run        # build, quit any running copy, open the app
 make test       # all tests via xcodebuild: WritingCoreTests (package) + BlockwriterTests (hosted)
 make core-test  # fast loop: `swift test` on the pure model package only
+make release   # Release build → build/Blockwriter.zip (Apple silicon, ad-hoc signed, not notarized: on another Mac, Open Anyway in Privacy & Security on first launch)
 make clean
 ```
 
