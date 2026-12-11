@@ -97,7 +97,9 @@ struct DocumentWindow: View {
                 FooterView(store: store)
             }
         }
-        .background(Color.paper)
+        // Paper runs up under the toolbar, like Notes' page (no white title-bar band).
+        .background { Color.paper.ignoresSafeArea() }
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .animation(.easeInOut(duration: 0.2), value: focusMode)
         .animation(.easeOut(duration: 0.15), value: store.isFindVisible)
     }

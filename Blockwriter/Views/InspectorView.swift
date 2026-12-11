@@ -262,6 +262,8 @@ private struct DocumentStatsSection: View {
                     .help("Words across all versions of all blocks, including parked and trashed ones.")
                 row("Versions", s.versionCount.formatted())
             }
+            // Full panel width, so the divider above "Written in total" spans it too.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
