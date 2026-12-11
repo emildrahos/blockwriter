@@ -9,8 +9,9 @@ final class FakeDocument: NSDocument {
     var autosaves = 0
     nonisolated override class var autosavesInPlace: Bool { true }
 
-    override func autosave(withImplicitCancellability autosavingIsImplicitlyCancellable: Bool,
-                           completionHandler: @escaping @Sendable (Error?) -> Void) {
+    override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+                       completionHandler: @escaping @Sendable (Error?) -> Void) {
+        #expect(saveOperation == .saveOperation)
         autosaves += 1
         updateChangeCount(.changeCleared)
         completionHandler(nil)

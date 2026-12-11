@@ -89,11 +89,9 @@ final class SaveMonitor {
                 self.tick(now: Date())
             }
         }
-        if Swift.type(of: document).autosavesInPlace {
-            document.autosave(withImplicitCancellability: false) { finish($0) }
-        } else {
-            document.save(to: url, ofType: type, for: .saveOperation) { finish($0) }
-        }
+        // A real save (like ⌘S), not an autosave: an autosave writes the file too, but macOS
+        // keeps "Edited" in the title until the next explicit save, contradicting the footer.
+        document.save(to: url, ofType: type, for: .saveOperation) { finish($0) }
     }
 }
 
