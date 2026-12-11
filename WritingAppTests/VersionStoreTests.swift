@@ -180,6 +180,24 @@ struct VersionCanvasTests {
         #expect(store.isEditing && window.firstResponder === view.textView)
     }
 
+    @Test func secondEscapeClearsFocus() async throws {
+        let (store, _) = try await TestSupport.store(["One", "Two"])
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        let view = scroll.canvas.blockViews[0]
+        window.makeFirstResponder(view.textView)
+        view.textView.doCommand(by: #selector(NSResponder.cancelOperation(_:)))   // Esc: leave editing
+        #expect(store.focusRequest?.target.editing == false)
+        store.focusDidChange(to: view.blockID, editing: false)
+        window.makeFirstResponder(scroll.canvas)
+        let esc = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                                                charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+        scroll.canvas.keyDown(with: esc)                                           // Esc again: defocus
+        #expect(store.focusedBlockID == nil && !store.isEditing)
+    }
+
     @Test func sidebarClickSelectsThenEdits() async throws {
         let (store, _) = try await TestSupport.store(["One", "Two"])
         let id = store.document.blocks[1].id
