@@ -4,8 +4,6 @@ import Foundation
 /// Other entries (e.g. a future `assets/`) are preserved on save.
 public enum DocumentPackage {
     public static let fileExtension = "blockwriter"
-    /// Extension of documents saved before the rename; still readable.
-    public static let legacyFileExtension = "writing"
     public static let documentFileName = "document.json"
 
     public static func read(_ wrapper: FileWrapper) throws -> DecodedDocument {

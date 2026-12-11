@@ -32,7 +32,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 
 /// Every colour token of one theme family in one mode (SPEC §6, §11).
 nonisolated struct Palette: Sendable {
-    var paper, paperRaised, paperSunken, activeBlockTint: UInt32
+    var paper, paperRaised, paperSunken: UInt32
     var blockFill, activeBlockFill, activeBlockStroke: UInt32
     var ink, inkSecondary, inkFaint, hairline: UInt32
     /// `nil`: the system accent colour.
@@ -42,7 +42,7 @@ nonisolated struct Palette: Sendable {
     var findMatch, findCurrent: UInt32
 
     static let warmLight = Palette(
-        paper: 0xFAF6EE, paperRaised: 0xFDFBF6, paperSunken: 0xF3EDE2, activeBlockTint: 0xF5EFE3,
+        paper: 0xFAF6EE, paperRaised: 0xFDFBF6, paperSunken: 0xF3EDE2,
         blockFill: 0xF3EDE2, activeBlockFill: 0xFFFFFF, activeBlockStroke: 0xE2D8C7,
         ink: 0x2A2723, inkSecondary: 0x6F675C, inkFaint: 0xA39A8C, hairline: 0xE8E0D2,
         accent: 0xB0703F, selection: 0xEBDCC6, findMatch: 0xF2E3B8, findCurrent: 0xE9C46A)
@@ -50,21 +50,21 @@ nonisolated struct Palette: Sendable {
     /// Warm paper at night: a clearly brown page (never black), blocks a step lighter,
     /// ink like old paper rather than white.
     static let warmDark = Palette(
-        paper: 0x221D18, paperRaised: 0x2C2620, paperSunken: 0x1B1814, activeBlockTint: 0x27221D,
+        paper: 0x221D18, paperRaised: 0x2C2620, paperSunken: 0x1B1814,
         blockFill: 0x2D2721, activeBlockFill: 0x362F28, activeBlockStroke: 0x5A4D40,
         ink: 0xE2D8C8, inkSecondary: 0xB3A794, inkFaint: 0x867B6C, hairline: 0x3E362E,
         accent: 0xD08B57, selection: 0x5E4934, findMatch: 0x5E4C22, findCurrent: 0x8F6F25)
 
     /// Neutral greys like Notes: a quiet graphite accent, the system selection colour.
     static let neutralLight = Palette(
-        paper: 0xFFFFFF, paperRaised: 0xFFFFFF, paperSunken: 0xF5F5F7, activeBlockTint: 0xF7F7F8,
+        paper: 0xFFFFFF, paperRaised: 0xFFFFFF, paperSunken: 0xF5F5F7,
         blockFill: 0xF4F4F5, activeBlockFill: 0xFFFFFF, activeBlockStroke: 0xD8D8DC,
         ink: 0x1D1D1F, inkSecondary: 0x6E6E73, inkFaint: 0xA1A1A6, hairline: 0xE5E5EA,
         accent: 0x76767C, selection: nil, findMatch: 0xF7E7A8, findCurrent: 0xF2C94C)
 
     /// Charcoal page, blocks a step lighter, soft (not white) ink.
     static let neutralDark = Palette(
-        paper: 0x1C1C1E, paperRaised: 0x2C2C2E, paperSunken: 0x161618, activeBlockTint: 0x222224,
+        paper: 0x1C1C1E, paperRaised: 0x2C2C2E, paperSunken: 0x161618,
         blockFill: 0x2A2A2D, activeBlockFill: 0x333336, activeBlockStroke: 0x5A5A5E,
         ink: 0xDCDCDF, inkSecondary: 0xA0A0A5, inkFaint: 0x77777C, hairline: 0x3A3A3C,
         accent: 0x9C9CA2, selection: nil, findMatch: 0x5A4E1C, findCurrent: 0x8C7520)
@@ -99,7 +99,6 @@ enum Theme {
     static let paper = token { $0.paper }
     static let paperRaised = token { $0.paperRaised }
     static let paperSunken = token { $0.paperSunken }
-    static let activeBlockTint = token { $0.activeBlockTint }
     /// Background of every block that is not being edited.
     static let blockFill = token { $0.blockFill }
     /// Background and outline of the block holding the cursor.

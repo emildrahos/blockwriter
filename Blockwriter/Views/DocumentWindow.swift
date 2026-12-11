@@ -282,7 +282,6 @@ struct WindowPaper: NSViewRepresentable {
             guard let window else { return }
             window.backgroundColor = Theme.paper
             window.contentView?.needsDisplay = true
-            window.invalidateShadow()
         }
     }
 }

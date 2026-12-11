@@ -116,6 +116,19 @@ enum FocusDimming: String, CaseIterable, Identifiable {
 final class Preferences {
     static let shared = Preferences()
 
+    /// The user's defaults; under tests a separate, emptied suite, so test runs (which
+    /// host the real app and change preferences) never touch the user's settings.
+    static let defaults: UserDefaults = {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["XCTestConfigurationFilePath"] != nil || environment["XCTestBundlePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+        else { return .standard }
+        let suite = "com.emildrahos.blockwriter.tests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }()
+
     static let minTextSize: CGFloat = 12
     static let maxTextSize: CGFloat = 24
     static let defaultTextSize: CGFloat = 16
@@ -127,53 +140,53 @@ final class Preferences {
 
     /// One of the built-in typefaces; ignored while `customFontFamily` is set.
     var typeface: Typeface {
-        didSet { UserDefaults.standard.set(typeface.rawValue, forKey: "typeface") }
+        didSet { Self.defaults.set(typeface.rawValue, forKey: "typeface") }
     }
 
     /// Any installed font family chosen under Settings ▸ Text ▸ Font ▸ Other.
     var customFontFamily: String? {
-        didSet { UserDefaults.standard.set(customFontFamily, forKey: "customFontFamily") }
+        didSet { Self.defaults.set(customFontFamily, forKey: "customFontFamily") }
     }
 
     var textSize: CGFloat {
-        didSet { UserDefaults.standard.set(Double(textSize), forKey: "textSize") }
+        didSet { Self.defaults.set(Double(textSize), forKey: "textSize") }
     }
 
     var bodyWeight: BodyWeight {
-        didSet { UserDefaults.standard.set(bodyWeight.rawValue, forKey: "bodyWeight") }
+        didSet { Self.defaults.set(bodyWeight.rawValue, forKey: "bodyWeight") }
     }
 
     var lineSpacing: LineSpacing {
-        didSet { UserDefaults.standard.set(lineSpacing.rawValue, forKey: "lineSpacing") }
+        didSet { Self.defaults.set(lineSpacing.rawValue, forKey: "lineSpacing") }
     }
 
     var blockWidth: BlockWidth {
-        didSet { UserDefaults.standard.set(blockWidth.rawValue, forKey: "blockWidth") }
+        didSet { Self.defaults.set(blockWidth.rawValue, forKey: "blockWidth") }
     }
 
     var typewriterScrolling: Bool {
-        didSet { UserDefaults.standard.set(typewriterScrolling, forKey: "typewriterScrolling") }
+        didSet { Self.defaults.set(typewriterScrolling, forKey: "typewriterScrolling") }
     }
 
     var referenceDisplay: ReferenceDisplay {
-        didSet { UserDefaults.standard.set(referenceDisplay.rawValue, forKey: "referenceDisplay") }
+        didSet { Self.defaults.set(referenceDisplay.rawValue, forKey: "referenceDisplay") }
     }
 
     var focusDimming: FocusDimming {
-        didSet { UserDefaults.standard.set(focusDimming.rawValue, forKey: "focusDimming") }
+        didSet { Self.defaults.set(focusDimming.rawValue, forKey: "focusDimming") }
     }
 
     /// Settings ▸ Appearance.
     var themeFamily: ThemeFamily {
         didSet {
-            UserDefaults.standard.set(themeFamily.rawValue, forKey: "themeFamily")
+            Self.defaults.set(themeFamily.rawValue, forKey: "themeFamily")
             Theme.family = themeFamily
         }
     }
 
     var appearanceMode: AppearanceMode {
         didSet {
-            UserDefaults.standard.set(appearanceMode.rawValue, forKey: "appearanceMode")
+            Self.defaults.set(appearanceMode.rawValue, forKey: "appearanceMode")
             applyAppearance()
         }
     }
@@ -181,7 +194,7 @@ final class Preferences {
     /// Use the system accent colour instead of the theme's.
     var usesSystemAccent: Bool {
         didSet {
-            UserDefaults.standard.set(usesSystemAccent, forKey: "usesSystemAccent")
+            Self.defaults.set(usesSystemAccent, forKey: "usesSystemAccent")
             Theme.usesSystemAccent = usesSystemAccent
         }
     }
@@ -193,11 +206,11 @@ final class Preferences {
 
     /// Show the `**` / `*` markers (faint) instead of only the rendered emphasis (SPEC §11).
     var showsMarkdownMarkers: Bool {
-        didSet { UserDefaults.standard.set(showsMarkdownMarkers, forKey: "showsMarkdownMarkers") }
+        didSet { Self.defaults.set(showsMarkdownMarkers, forKey: "showsMarkdownMarkers") }
     }
 
     private init() {
-        let defaults = UserDefaults.standard
+        let defaults = Self.defaults
         typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .sans
         if defaults.object(forKey: "customFontFamily") == nil && defaults.object(forKey: "typeface") == nil {
             customFontFamily = Self.defaultFontFamilyIfInstalled                 // never chosen: the default

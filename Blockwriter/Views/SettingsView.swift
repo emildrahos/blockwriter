@@ -99,10 +99,9 @@ private struct TextPreview: View {
     var body: some View {
         let font = style.font
         let natural = font.ascender - font.descender + font.leading
-        (Text("The harbour was grey that morning. She counted the ")
-            + Text("boats").font(Font(style.boldFont as CTFont))
-            + Text(" twice, and nobody came to the pier. ")
-            + Text("Příliš žluťoučký kůň úpěl ďábelské ódy.").font(Font(style.italicFont as CTFont)))
+        let bold = Text("boats").font(Font(style.boldFont as CTFont))
+        let italic = Text("Příliš žluťoučký kůň úpěl ďábelské ódy.").font(Font(style.italicFont as CTFont))
+        Text("The harbour was grey that morning. She counted the \(bold) twice, and nobody came to the pier. \(italic)")
             .font(Font(font as CTFont))
             .lineSpacing(max(0, style.lineHeight - natural))
             .foregroundStyle(Color.ink)
