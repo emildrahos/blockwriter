@@ -103,7 +103,7 @@ Derived values (computed, not stored):
 - The document is a **package** (a directory that looks like a file in Finder) with extension `.writing` and an exported `UTType` (e.g. `com.placeholder.writingapp.document`).
 - Contents: `document.json` (pretty-printed, sorted keys, ISO-8601 UTC dates). Leave room for future files (e.g. `assets/`).
 - `schemaVersion` must be checked on load. Unknown newer versions open read-only with a message.
-- Autosave in place (standard `DocumentGroup` behaviour). Saving must never drop versions.
+- Autosave in place: 2 s after editing pauses, with the save status in the footer (§11, "Autosave and save status"). Saving must never drop versions.
 
 ---
 
@@ -386,7 +386,7 @@ All actions must also be in the menu bar (Block, Version and View menus) so the 
 
   Wrap `NSTextView` (TextKit 2) in `NSViewRepresentable` for this. SwiftUI's `TextEditor` may be evaluated in the first spike, but the `NSTextView` wrapper is the expected outcome.
 - **Performance target:** smooth typing and scrolling with 300 blocks / 80 000 words in the final copy and 1 000+ versions in total. Use lazy rendering where possible. Never re-layout all blocks on a single keystroke.
-- **Persistence:** autosave in place. JSON encoding must be deterministic (sorted keys). Old schema versions must load via migrations.
+- **Persistence:** autosave in place (§11). JSON encoding must be deterministic (sorted keys). Old schema versions must load via migrations.
 - **Sandboxing:** App Sandbox on, with user-selected file read/write. No network access, no analytics.
 - **Testing:** unit tests for every model operation:
   - version creation, branching and switching
