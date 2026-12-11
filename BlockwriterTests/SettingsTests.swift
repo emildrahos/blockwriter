@@ -259,3 +259,17 @@ struct FullScreenToolbarTests {
     }
 }
 
+@Suite("App version")
+struct AppVersionTests {
+    @Test func summaryNamesVersionBuildAndCommit() {
+        let info: [String: Any] = ["CFBundleShortVersionString": "1.0", "CFBundleVersion": "61", "BlockwriterCommit": "969cf7f"]
+        #expect(AppVersion.summary(info: info) == "Version 1.0 (61) · commit 969cf7f")
+    }
+
+    @Test func theBuiltAppCarriesItsVersion() {
+        #expect(AppVersion.version == "1.0")
+        #expect(Int(AppVersion.build) != nil)
+        #expect(AppVersion.commit != "?" && !AppVersion.commit.contains("$("))
+    }
+}
+

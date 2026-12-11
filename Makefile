@@ -5,7 +5,13 @@ PROJECT   := Blockwriter.xcodeproj
 SCHEME    := Blockwriter
 DERIVED   := build/DerivedData
 APP       := $(DERIVED)/Build/Products/Debug/Blockwriter.app
-XCB       := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS' -derivedDataPath $(DERIVED)
+# Build number = number of commits; the commit (+ "-modified" with uncommitted changes)
+# shows in About Blockwriter, so every build can be traced back.
+BUILD_NUMBER := $(shell git rev-list --count HEAD)
+COMMIT    := $(shell git rev-parse --short HEAD)$(shell git diff --quiet HEAD || echo -modified)
+VERSION   := $(shell sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
+XCB       := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS' -derivedDataPath $(DERIVED) \
+             CURRENT_PROJECT_VERSION=$(BUILD_NUMBER) BLOCKWRITER_COMMIT=$(COMMIT)
 
 .PHONY: gen build test core-test run release clean
 
@@ -33,9 +39,9 @@ RELEASE_APP := $(DERIVED)/Build/Products/Release/Blockwriter.app
 release: gen
 	$(XCB) -quiet -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
 	codesign --verify --deep --strict $(RELEASE_APP)
-	rm -f build/Blockwriter.zip
-	ditto -c -k --keepParent $(RELEASE_APP) build/Blockwriter.zip
-	@echo "→ build/Blockwriter.zip"
+	rm -f build/Blockwriter*.zip
+	ditto -c -k --keepParent $(RELEASE_APP) build/Blockwriter-$(VERSION)-$(BUILD_NUMBER).zip
+	@echo "→ build/Blockwriter-$(VERSION)-$(BUILD_NUMBER).zip (version $(VERSION), build $(BUILD_NUMBER), $(COMMIT))"
 
 clean:
 	rm -rf build $(PROJECT)

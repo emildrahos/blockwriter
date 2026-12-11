@@ -10,6 +10,9 @@ struct WritingCommands: Commands {
 
     var body: some Commands {
         // No printing in v1; frees ⇧⌘P for Park (SPEC §11).
+        CommandGroup(replacing: .appInfo) {
+            Button("About Blockwriter") { AppVersion.showAboutPanel() }
+        }
         CommandGroup(replacing: .printItem) {}
 
         // File ▸ Import… / Export ▸ (SPEC §5.14, §5.15).

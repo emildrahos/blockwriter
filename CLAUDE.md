@@ -11,9 +11,11 @@ make build      # gen + xcodebuild Debug build into build/DerivedData
 make run        # build, quit any running copy, open the app
 make test       # all tests via xcodebuild: WritingCoreTests (package) + BlockwriterTests (hosted)
 make core-test  # fast loop: `swift test` on the pure model package only
-make release   # Release build → build/Blockwriter.zip (Apple silicon, ad-hoc signed, not notarized: on another Mac, Open Anyway in Privacy & Security on first launch)
+make release   # Release build → build/Blockwriter-<version>-<build>.zip (Apple silicon, ad-hoc signed, not notarized: on another Mac, Open Anyway in Privacy & Security on first launch)
 make clean
 ```
+
+Versioning: `MARKETING_VERSION` in project.yml (by hand); build number = commit count and the commit hash are passed by the Makefile (`AppVersion`, shown in About Blockwriter). Builds from Xcode itself show build 0 / commit "local".
 
 Render the canvas offscreen for a visual check (no screen access needed):
 ```sh

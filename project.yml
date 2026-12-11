@@ -16,6 +16,11 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
+    # Version shown in About Blockwriter. The Makefile passes the build number
+    # (commit count) and the commit; these are the fallbacks for Xcode builds.
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "0"
+    BLOCKWRITER_COMMIT: "local"
 
 packages:
   WritingCore:
@@ -44,8 +49,9 @@ targets:
       path: Blockwriter/Resources/Info.plist
       properties:
         CFBundleDisplayName: Blockwriter
-        CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        BlockwriterCommit: "$(BLOCKWRITER_COMMIT)"
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: ""
         CFBundleDocumentTypes:
