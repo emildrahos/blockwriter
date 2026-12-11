@@ -262,15 +262,15 @@ private struct DocumentStatsSection: View {
                     .help("Words across all versions of all blocks, including parked and trashed ones.")
                 row("Versions", s.versionCount.formatted())
             }
-            // Full panel width, so the divider above "Written in total" spans it too.
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private func row(_ label: String, _ value: String) -> some View {
         GridRow {
             Text(label).foregroundStyle(Color.inkFaint)
+            // Flexible value column: the grid (and its divider) spans the panel.
             Text(value).foregroundStyle(Color.inkSecondary).monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.system(size: 12))
     }
