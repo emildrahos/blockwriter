@@ -10,6 +10,42 @@ enum BlockFocusState {
     case editing
 }
 
+/// What a block shows besides its text: version position and the reference (SPEC §5.3).
+struct BlockPresentation: Equatable {
+    var text: String
+    var versionNumber: Int
+    var versionCount: Int
+    var canStepBack: Bool
+    var canStepForward: Bool
+    /// The visible reference, if any.
+    var reference: Reference?
+
+    struct Reference: Equatable {
+        var number: Int
+        var text: String
+    }
+
+    init(block: Block, hideAllReferences: Bool) {
+        let current = block.currentVersion
+        text = current.text
+        versionNumber = current.number
+        versionCount = block.versions.count
+        canStepBack = block.versions.contains { $0.number < current.number }
+        canStepForward = block.versions.contains { $0.number > current.number }
+        if block.showsReference(hideAll: hideAllReferences), let ref = block.referenceVersion {
+            reference = Reference(number: ref.number, text: ref.text)
+        }
+    }
+
+    init(text: String) {
+        self.text = text
+        versionNumber = 1
+        versionCount = 1
+        canStepBack = false
+        canStepForward = false
+    }
+}
+
 /// Callbacks from a block to the canvas.
 @MainActor
 protocol BlockViewDelegate: AnyObject {
@@ -20,6 +56,10 @@ protocol BlockViewDelegate: AnyObject {
     /// Return on an empty trailing line, or the split button.
     func blockRequestsSplit(_ block: BlockView, at offset: Int?)
     func blockRequestsLeaveEditing(_ block: BlockView)
+    /// The version control's arrows.
+    func blockRequestsVersionStep(_ block: BlockView, by delta: Int)
+    /// The menu behind the version control's number.
+    func blockVersionMenu(_ block: BlockView) -> NSMenu?
 }
 
 /// One block on the canvas: margin controls in a left gutter, then the tinted
@@ -29,8 +69,13 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     let textView = BlockTextView.make()
     weak var delegate: BlockViewDelegate?
 
-    /// Width of the left gutter that holds the hover controls.
+    /// Width of the left gutter that holds the drag handle.
     static let gutter: CGFloat = 36
+    /// Width of the right margin that holds the version control.
+    static let trailingGutter: CGFloat = 84
+    /// Space between the text and the reference separator, and the separator's height.
+    static let referenceGap: CGFloat = 12
+    static let referenceSeparatorHeight: CGFloat = 20
     /// Padding between the tinted area and the text column.
     static let horizontalPadding: CGFloat = 18
     static let verticalPadding: CGFloat = 10
@@ -42,6 +87,12 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     private var measuredWidth: CGFloat = -1
 
     private let handle = DragHandleView()
+    let versionControl = VersionControlView()
+    /// Read-only, selectable text of the reference version (SPEC §5.3).
+    let referenceTextView = BlockTextView.make()
+    private(set) var presentation: BlockPresentation
+    private var referenceHeight: CGFloat = 0
+    private var separatorY: CGFloat?
     private var hoverArea: NSTrackingArea?
     private var isHovered = false { didSet { if isHovered != oldValue { updateControls() } } }
 
@@ -51,9 +102,15 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     override var isFlipped: Bool { true }
 
-    init(blockID: UUID, text: String, style: TextStyle, editable: Bool) {
+    convenience init(blockID: UUID, text: String, style: TextStyle, editable: Bool) {
+        self.init(blockID: blockID, presentation: BlockPresentation(text: text), style: style, editable: editable)
+    }
+
+    init(blockID: UUID, presentation: BlockPresentation, style: TextStyle, editable: Bool) {
         self.blockID = blockID
         self.style = style
+        self.presentation = presentation
+        let text = presentation.text
         self.lastText = text
         super.init(frame: .zero)
         wantsLayer = true
@@ -72,6 +129,22 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         handle.blockView = self
         handle.toolTip = "Drag to reorder"
         addSubview(handle)
+
+        referenceTextView.isEditable = false
+        referenceTextView.isSelectable = true
+        referenceTextView.isHidden = true
+        addSubview(referenceTextView)
+
+        versionControl.onStep = { [weak self] delta in
+            guard let self else { return }
+            self.delegate?.blockRequestsVersionStep(self, by: delta)
+        }
+        versionControl.menuProvider = { [weak self] in
+            guard let self else { return nil }
+            return self.delegate?.blockVersionMenu(self)
+        }
+        addSubview(versionControl)
+        applyChrome(presentation)
 
         updateControls(animated: false)
     }
@@ -94,11 +167,47 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         invalidateHeight()
     }
 
+    /// Updates text, version control and reference from the model.
+    func setPresentation(_ new: BlockPresentation) {
+        guard new != presentation else { return }
+        let old = presentation
+        presentation = new
+        if lastText != new.text { setText(new.text) }
+        var oldChrome = old
+        oldChrome.text = new.text
+        guard oldChrome != new else { return }   // only the text changed (typing)
+        applyChrome(new)
+        if old.reference != new.reference { invalidateHeight() }
+    }
+
+    private func applyChrome(_ p: BlockPresentation) {
+        versionControl.update(number: p.versionNumber, count: p.versionCount,
+                              canStepBack: p.canStepBack, canStepForward: p.canStepForward)
+        if let reference = p.reference {
+            if referenceTextView.string != reference.text {
+                referenceTextView.string = reference.text
+                styleReference()
+            }
+            referenceTextView.isHidden = false
+            referenceTextView.setAccessibilityLabel("Reference version \(reference.number)")
+        } else {
+            referenceTextView.isHidden = true
+        }
+        needsDisplay = true
+    }
+
+    private func styleReference() {
+        guard let storage = referenceTextView.textStorage else { return }
+        MarkdownStyler.apply(style, to: storage, color: Theme.inkFaint,
+                             markerColor: Theme.inkFaint.withAlphaComponent(0.55))
+    }
+
     func setStyle(_ newStyle: TextStyle) {
         guard newStyle != style else { return }
         style = newStyle
         textView.typingAttributes = style.baseAttributes
         if let storage = textView.textStorage { MarkdownStyler.apply(style, to: storage) }
+        styleReference()
         if measuredWidth > 0 { measure() }
     }
 
@@ -115,6 +224,8 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             measuredWidth = columnWidth
             textView.frame.size.width = columnWidth
             textView.textContainer?.containerSize = NSSize(width: columnWidth, height: .greatestFiniteMagnitude)
+            referenceTextView.frame.size.width = columnWidth
+            referenceTextView.textContainer?.containerSize = NSSize(width: columnWidth, height: .greatestFiniteMagnitude)
             measure()
         }
         return cachedHeight
@@ -122,7 +233,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     /// Total width for a given text column.
     static func width(forColumn column: CGFloat) -> CGFloat {
-        gutter + 2 * horizontalPadding + column
+        gutter + 2 * horizontalPadding + column + trailingGutter
     }
 
     private func invalidateHeight() {
@@ -133,18 +244,35 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     }
 
     private func measure() {
+        let x = Self.gutter + Self.horizontalPadding
         let textHeight = textView.measuredHeight(minimum: style.lineHeight)
-        textView.frame = NSRect(x: Self.gutter + Self.horizontalPadding, y: Self.verticalPadding,
-                                width: measuredWidth, height: textHeight)
-        cachedHeight = textHeight + 2 * Self.verticalPadding
+        textView.frame = NSRect(x: x, y: Self.verticalPadding, width: measuredWidth, height: textHeight)
+        var y = Self.verticalPadding + textHeight
+
+        if presentation.reference != nil {
+            separatorY = y + Self.referenceGap
+            y += Self.referenceGap + Self.referenceSeparatorHeight
+            referenceHeight = referenceTextView.measuredHeight(minimum: style.lineHeight)
+            referenceTextView.frame = NSRect(x: x, y: y, width: measuredWidth, height: referenceHeight)
+            y += referenceHeight
+        } else {
+            separatorY = nil
+        }
+        cachedHeight = y + Self.verticalPadding
+
         // Controls align with the first line.
         let lineMid = Self.verticalPadding + style.lineHeight / 2
         handle.frame = NSRect(x: 8, y: lineMid - 10, width: 16, height: 20)
+        let controlSize = versionControl.fittingSize
+        // From the column width, not `bounds`: the frame may not be set yet during layout.
+        let areaMaxX = Self.gutter + 2 * Self.horizontalPadding + measuredWidth
+        versionControl.frame = NSRect(x: areaMaxX + 6, y: lineMid - controlSize.height / 2,
+                                      width: min(controlSize.width, Self.trailingGutter - 6), height: controlSize.height)
     }
 
-    /// The tinted block area (everything right of the gutter).
+    /// The tinted block area (between the two gutters).
     var blockArea: NSRect {
-        NSRect(x: Self.gutter, y: 0, width: bounds.width - Self.gutter, height: bounds.height)
+        NSRect(x: Self.gutter, y: 0, width: bounds.width - Self.gutter - Self.trailingGutter, height: bounds.height)
     }
 
     // MARK: Hover controls
@@ -163,13 +291,17 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private func updateControls(animated: Bool = true) {
         let handleAlpha: CGFloat = isHovered ? 1 : 0
-        if animated {
+        // The version control also stays visible while the block is focused.
+        let versionAlpha: CGFloat = (isHovered || focusState != .none) ? 1 : 0
+        if animated, window?.isVisible == true {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.15
                 handle.animator().alphaValue = handleAlpha
+                versionControl.animator().alphaValue = versionAlpha
             }
         } else {
             handle.alphaValue = handleAlpha
+            versionControl.alphaValue = versionAlpha
         }
     }
 
@@ -191,6 +323,33 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             path.lineWidth = 1
             path.stroke()
         }
+        drawReferenceSeparator()
+    }
+
+    /// Dashed hairline with a tiny "v2 · reference" label (SPEC §5.3).
+    private func drawReferenceSeparator() {
+        guard let y0 = separatorY, let reference = presentation.reference else { return }
+        let midY = (y0 + Self.referenceSeparatorHeight / 2).rounded() + 0.5
+        let left = textView.frame.minX
+        let right = textView.frame.minX + measuredWidth
+        let label = "v\(reference.number) · reference" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10, weight: .regular),
+            .foregroundColor: Theme.inkFaint,
+        ]
+        let size = label.size(withAttributes: attributes)
+        let labelX = left + 28
+        label.draw(at: NSPoint(x: labelX, y: midY - size.height / 2), withAttributes: attributes)
+
+        Theme.hairline.blended(withFraction: 0.25, of: Theme.inkFaint)?.setStroke()
+        let path = NSBezierPath()
+        path.lineWidth = 1
+        path.setLineDash([3, 3], count: 2, phase: 0)
+        path.move(to: NSPoint(x: left, y: midY))
+        path.line(to: NSPoint(x: labelX - 6, y: midY))
+        path.move(to: NSPoint(x: labelX + size.width + 6, y: midY))
+        path.line(to: NSPoint(x: right, y: midY))
+        path.stroke()
     }
 
     /// Image used while dragging the block.
@@ -246,6 +405,88 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         default:
             return false
         }
+    }
+}
+
+// MARK: - Version control
+
+/// `‹ v2 / 3 ›` in the block's right margin (SPEC §4). The arrows step through
+/// versions; the number opens the version menu. Never takes focus.
+final class VersionControlView: NSView {
+    var onStep: ((Int) -> Void)?
+    var menuProvider: (() -> NSMenu?)?
+
+    private let previous = VersionControlView.button(symbol: "chevron.left", label: "Previous version")
+    private let next = VersionControlView.button(symbol: "chevron.right", label: "Next version")
+    private let number = NSButton(title: "v1", target: nil, action: nil)
+
+    override var isFlipped: Bool { true }
+
+    init() {
+        super.init(frame: .zero)
+        previous.target = self
+        previous.action = #selector(stepBack)
+        next.target = self
+        next.action = #selector(stepForward)
+        number.isBordered = false
+        number.refusesFirstResponder = true
+        number.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        number.contentTintColor = Theme.inkFaint
+        number.target = self
+        number.action = #selector(showMenu)
+        number.toolTip = "Versions"
+        for view in [previous, number, next] { addSubview(view) }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    private static func button(symbol: String, label: String) -> NSButton {
+        let button = NSButton()
+        let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .medium)
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(config)
+        button.isBordered = false
+        button.refusesFirstResponder = true
+        button.contentTintColor = Theme.inkFaint
+        button.toolTip = label
+        return button
+    }
+
+    func update(number n: Int, count: Int, canStepBack: Bool, canStepForward: Bool) {
+        let title = count > 1 ? "v\(n) / \(count)" : "v\(n)"
+        number.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
+            .foregroundColor: Theme.inkFaint,
+        ])
+        previous.isHidden = count < 2
+        next.isHidden = count < 2
+        previous.isEnabled = canStepBack
+        next.isEnabled = canStepForward
+        previous.alphaValue = canStepBack ? 1 : 0.35
+        next.alphaValue = canStepForward ? 1 : 0.35
+        layoutButtons()
+    }
+
+    private func layoutButtons() {
+        let height: CGFloat = 18
+        let numberWidth = ceil(number.attributedTitle.size().width) + 6
+        var x: CGFloat = 0
+        if !previous.isHidden { previous.frame = NSRect(x: x, y: 0, width: 12, height: height); x += 12 }
+        number.frame = NSRect(x: x, y: 0, width: numberWidth, height: height); x += numberWidth
+        if !next.isHidden { next.frame = NSRect(x: x, y: 0, width: 12, height: height); x += 12 }
+        setFrameSize(NSSize(width: x, height: height))
+    }
+
+    override var fittingSize: NSSize { frame.size }
+
+    var title: String { number.attributedTitle.string }
+
+    @objc private func stepBack() { onStep?(-1) }
+    @objc private func stepForward() { onStep?(1) }
+
+    @objc private func showMenu() {
+        guard let menu = menuProvider?() else { return }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: number.frame.maxY + 4), in: self)
     }
 }
 

@@ -139,7 +139,7 @@ Derived values (computed, not stored):
 
 ### Version control on a block
 
-A small, low-contrast control at the block's left margin shows `‹ v2 / 3 ›`. The arrows switch versions, and clicking the number opens a menu with:
+A small, low-contrast control at the block's right margin (see §11) shows `‹ v2 / 3 ›`. The arrows switch versions, and clicking the number opens a menu with:
 
 - the list of versions
 - New blank version
@@ -512,3 +512,14 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Default typeface is Sans (SF Pro, the regular macOS system font)** instead of Serif (user request). Serif and Mono remain selectable.
 - **Body text size and weight** (user request: too big, too heavy): default size 15 pt (was 18), range 12–24 pt (was 14–24); body weight Light, `**bold**` rendered Semibold.
 - **Block toolbar** (user request): the split button moved out of the block's hover controls into the window toolbar, which holds New Block, Split, Merge (with next) and Move to Trash, acting on the focused block. On hover the block shows only the drag handle.
+
+### Versions (M2)
+- **Version control placement:** `‹ v2 / 3 ›` sits in the block's **right** margin, aligned with the first line (the left margin holds only the drag handle). It fades in on hover and stays visible while the block is focused. With a single version it shows just `v1` (its menu still offers New Blank / Duplicate).
+- **New version of an empty, never-edited version does nothing** (it would be discarded at once); the menu items are disabled then.
+- **Automatic reference fallback:** pinned (if not current) → `basedOn` → nearest lower number → nearest higher number (so v1 still shows v2 after switching back).
+- **Pinning a reference** turns that block's reference on. Choosing "Automatic" clears the pin.
+- **Discarding a pristine version** (on switch-away or save) repairs lineage: versions based on it point to its own `basedOn`; a pin to it is cleared.
+- Reference toggles, pins and "Hide all references" are undo steps (that is also what marks the document for saving); they do not change edit dates.
+- **Toolbar** additionally has a Versions menu (new blank, duplicate, previous, next) and an Inspector toggle. The inspector is hidden by default in each new window.
+- The sidebar badge shows the **current** version number (`v3`) when a block has more than one version.
+- The inspector's per-version "writing time" shows "—" until active time is tracked in M3.

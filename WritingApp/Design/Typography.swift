@@ -104,8 +104,10 @@ struct TextStyle: Equatable {
         return (width / CGFloat(sample.count) * 66).rounded()
     }
 
-    var baseAttributes: [NSAttributedString.Key: Any] {
-        [.font: font, .foregroundColor: Theme.ink, .paragraphStyle: paragraphStyle, .baselineOffset: baselineOffset]
+    var baseAttributes: [NSAttributedString.Key: Any] { attributes(color: Theme.ink) }
+
+    func attributes(color: NSColor) -> [NSAttributedString.Key: Any] {
+        [.font: font, .foregroundColor: color, .paragraphStyle: paragraphStyle, .baselineOffset: baselineOffset]
     }
 }
 

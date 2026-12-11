@@ -39,8 +39,9 @@ Three layers; dependencies only point downwards.
    - Structural actions go through `perform(_:)`: snapshot of the whole `WritingDocument` + focus → one undo step. Typing undo restores a single version's text.
    - `Canvas/` AppKit: `CanvasScrollView` → `CanvasDocumentView` (flipped, manual vertical layout in a centred ~66-char column) → one `BlockView` per block → `BlockTextView` (TextKit 2 `NSTextView`). `MarkdownStyler` restyles a block's storage in `willProcessEditing`. Only the edited block is re-measured; others are just repositioned.
    - `CanvasRepresentable` bridges to SwiftUI; `updateNSView` diffs the model into views (`sync`).
-   - The only block hover control is the drag handle in `BlockView`'s left gutter; block actions (new, split, merge, trash) are in the window toolbar (`BlockToolbar` in `DocumentWindow`); the "+" between blocks and the drop indicator are owned by `CanvasDocumentView`. Reorders animate; inserts/removals snap.
-   - `Views/` SwiftUI chrome: `DocumentWindow` (custom sidebar · canvas layout), `SidebarView` (outline, Parked, Trash; `onMove` reorder). `App/Commands.swift` = menus, using `@FocusedValue(\.documentStore)`.
+   - `BlockView`: drag handle in the left gutter (hover), `VersionControlView` (`‹ v2 / 3 ›`, menu from `VersionMenu`) in the right gutter, reference text (`referenceTextView`, read-only) below a dashed separator. The canvas builds a `BlockPresentation` per block from the model; only text changes skip the chrome update.
+   - Other block actions: block actions (new, split, merge, trash) are in the window toolbar (`BlockToolbar` in `DocumentWindow`); the "+" between blocks and the drop indicator are owned by `CanvasDocumentView`. Reorders animate; inserts/removals snap.
+   - `Views/` SwiftUI chrome: `DocumentWindow` (custom sidebar · canvas · inspector layout, toolbar), `SidebarView` (outline, Parked, Trash; `onMove` reorder), `InspectorView` (versions of the focused block, reference settings). `App/Commands.swift` = menus, using `@FocusedValue(\.documentStore)`.
    - `Design/` `Theme` colour tokens (§6), `Typography` (`Preferences` = app-wide typeface/size/typewriter; `TextStyle`).
 
 ## Conventions
@@ -49,6 +50,7 @@ Three layers; dependencies only point downwards.
 - `#expect`/`#require` can't wrap a `mutating` call — assign the result to a `let` first.
 - App tests: `TestSupport.store(…)` gives an undo manager with `groupsByEvent = false`; wrap each action in `TestSupport.step(undo) { … }`. When typing through real text views, pass `groupsByEvent: true` (like the app).
 - Drive text views in tests with `textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))` etc. — calling `insertNewline(nil)` directly bypasses the delegate's `doCommandBy` hooks.
+- Menus in tests: don't call `NSMenu.performActionForItem` (hangs in the test host); run the item's `MenuAction` inside `TestSupport.step`.
 - Never rely on `DispatchQueue.main.async` / `Task.sleep` in store logic that tests must observe: the hosted test runner doesn't drain the main queue between awaits. Canvas focus requests are async on purpose (outside SwiftUI updates); the store itself stays synchronous.
 - App target uses default `MainActor` isolation; requirements called off-main (document reader/writer, `UTType` statics) are explicitly `nonisolated`.
 - Structural actions = one undo step each (snapshot-based, M1+). Typing is coalesced per block/version (2 s pause or a new line breaks the group).

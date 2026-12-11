@@ -46,6 +46,7 @@ final class DocumentStore: Document {
     private(set) var isEditing = false
     private(set) var focusRequest: FocusRequest?
     var showsSidebar = true
+    var showsInspector = false
 
     /// Last known selection in the focused block (UTF-16). Updated by the editor on every
     /// selection change, so it is not observed.
@@ -260,6 +261,67 @@ final class DocumentStore: Document {
     func moveBlock(_ blockID: UUID, toOffset offset: Int) {
         let clock = clock
         perform("Move Block") { $0.moveBlock(blockID: blockID, toOffset: offset, clock: clock) ? true : nil }
+    }
+
+    // MARK: - Versions & references (SPEC §5.2, §5.3)
+
+    var focusedBlock: Block? { focusedBlockID.flatMap { document.block(id: $0) } }
+
+    /// New blank (⌥⌘N) or duplicate (⇧⌥⌘N) version of the focused block; the cursor goes into it.
+    func newVersion(_ creation: VersionCreation) {
+        guard let id = focusedBlockID else { return }
+        newVersion(creation, blockID: id)
+    }
+
+    func newVersion(_ creation: VersionCreation, blockID: UUID) {
+        let clock = clock
+        let name = creation == .blank ? "New Blank Version" : "Duplicate Version"
+        guard perform(name, { $0.newVersion(blockID: blockID, creation: creation, clock: clock) }) != nil else { return }
+        requestFocus(FocusTarget(blockID: blockID, selection: nil))
+    }
+
+    /// Previous (-1) / next (+1) version of the focused block (⌥⌘[ / ⌥⌘]).
+    func switchFocusedVersion(by delta: Int) {
+        guard let id = focusedBlockID else { return }
+        switchVersion(blockID: id, by: delta)
+    }
+
+    func switchVersion(blockID: UUID, by delta: Int) {
+        let clock = clock
+        let editing = focusedBlockID != blockID || isEditing
+        guard perform("Switch Version", { $0.switchVersion(blockID: blockID, by: delta, clock: clock) ? true : nil }) != nil else { return }
+        requestFocus(FocusTarget(blockID: blockID, selection: nil, editing: editing), reveal: false)
+    }
+
+    func switchVersion(blockID: UUID, to versionID: UUID) {
+        let clock = clock
+        let editing = focusedBlockID != blockID || isEditing
+        guard perform("Switch Version", { $0.switchVersion(blockID: blockID, to: versionID, clock: clock) ? true : nil }) != nil else { return }
+        requestFocus(FocusTarget(blockID: blockID, selection: nil, editing: editing), reveal: false)
+    }
+
+    func canSwitchFocusedVersion(by delta: Int) -> Bool {
+        guard let block = focusedBlock else { return false }
+        let numbers = block.versions.map(\.number)
+        let current = block.currentVersion.number
+        return delta < 0 ? numbers.contains { $0 < current } : numbers.contains { $0 > current }
+    }
+
+    /// Per-block reference toggle (⌥⌘R).
+    func toggleReference(blockID: UUID? = nil) {
+        guard let id = blockID ?? focusedBlockID, let block = document.block(id: id) else { return }
+        let shows = !block.showsReference
+        perform(shows ? "Show Reference" : "Hide Reference") { $0.setShowsReference(shows, blockID: id) ? true : nil }
+    }
+
+    func pinReference(_ versionID: UUID?, blockID: UUID) {
+        perform("Choose Reference Version") { $0.pinReference(versionID, blockID: blockID) ? true : nil }
+    }
+
+    /// Document-wide "Hide All References" (⇧⌥⌘R).
+    func toggleHideAllReferences() {
+        let hide = !document.settings.hideAllReferences
+        perform(hide ? "Hide All References" : "Show All References") { $0.setHideAllReferences(hide) ? true : nil }
     }
 
     // MARK: - Focus & navigation (SPEC §5.19)

@@ -14,6 +14,17 @@ struct WritingCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.control, .command])
             .disabled(store == nil)
+            Button(store?.showsInspector == true ? "Hide Inspector" : "Show Inspector") {
+                withAnimation(.easeInOut(duration: 0.2)) { store?.showsInspector.toggle() }
+            }
+            .keyboardShortcut("i", modifiers: [.option, .command])
+            .disabled(store == nil)
+            Divider()
+            Button(store?.document.settings.hideAllReferences == true ? "Show All References" : "Hide All References") {
+                store?.toggleHideAllReferences()
+            }
+            .keyboardShortcut("r", modifiers: [.shift, .option, .command])
+            .disabled(!canEdit)
             Divider()
         }
 
@@ -51,6 +62,43 @@ struct WritingCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: [.shift, .command])
                 .disabled(!canEditFocused)
         }
+
+        CommandMenu("Version") {
+            Button("New Blank Version") { store?.newVersion(.blank) }
+                .keyboardShortcut("n", modifiers: [.option, .command])
+                .disabled(!canCreateVersion)
+            Button("Duplicate as New Version") { store?.newVersion(.duplicate) }
+                .keyboardShortcut("n", modifiers: [.shift, .option, .command])
+                .disabled(!canCreateVersion)
+
+            Divider()
+
+            Button("Previous Version") { store?.switchFocusedVersion(by: -1) }
+                .keyboardShortcut("[", modifiers: [.option, .command])
+                .disabled(!canEditFocused || store?.canSwitchFocusedVersion(by: -1) != true)
+            Button("Next Version") { store?.switchFocusedVersion(by: 1) }
+                .keyboardShortcut("]", modifiers: [.option, .command])
+                .disabled(!canEditFocused || store?.canSwitchFocusedVersion(by: 1) != true)
+
+            Divider()
+
+            Button(store?.focusedBlock?.showsReference == false ? "Show Reference" : "Hide Reference") {
+                store?.toggleReference()
+            }
+            .keyboardShortcut("r", modifiers: [.option, .command])
+            .disabled(!canEditFocused || (store?.focusedBlock?.versions.count ?? 0) < 2)
+
+            Menu("Choose Reference Version") {
+                if let store, let block = store.focusedBlock {
+                    ReferencePicker(store: store, block: block)
+                }
+            }
+            .disabled(!canEditFocused || (store?.focusedBlock?.versions.count ?? 0) < 2)
+        }
+    }
+
+    private var canCreateVersion: Bool {
+        canEditFocused && store?.focusedBlock?.currentVersion.isPristineEmpty == false
     }
 
     private var canEdit: Bool { store.map { !$0.isReadOnly } ?? false }

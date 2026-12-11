@@ -67,11 +67,14 @@ struct SidebarView: View {
 struct OutlineRowModel: Equatable {
     var title: String
     var versionCount: Int
+    /// Number of the current version, shown as a quiet badge when there are several (SPEC §4).
+    var currentNumber: Int
     var label: BlockLabel?
 
     init(_ block: Block) {
         title = block.outlineTitle
         versionCount = block.versions.count
+        currentNumber = block.currentVersion.number
         label = block.label
     }
 }
@@ -92,7 +95,7 @@ private struct OutlineRow: View, Equatable {
                 .truncationMode(.tail)
             Spacer(minLength: 4)
             if row.versionCount > 1 {
-                Text("v\(row.versionCount)")
+                Text("v\(row.currentNumber)")
                     .font(.system(size: 10).monospacedDigit())
                     .foregroundStyle(Color.inkFaint)
             }

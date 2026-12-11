@@ -37,6 +37,7 @@ struct CanvasState {
     var focusRequest: FocusRequest?
     var style: TextStyle
     var editable: Bool
+    var hideAllReferences: Bool = false
 }
 
 final class CanvasDocumentView: NSView, BlockViewDelegate {
@@ -103,12 +104,12 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         var ordered: [BlockView] = []
         ordered.reserveCapacity(state.blocks.count)
         for block in state.blocks {
-            let text = block.currentVersion.text
+            let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences)
             if let view = remaining.removeValue(forKey: block.id) {
-                if view.lastText != text { view.setText(text) }
+                view.setPresentation(presentation)
                 ordered.append(view)
             } else {
-                let view = BlockView(blockID: block.id, text: text, style: state.style, editable: state.editable)
+                let view = BlockView(blockID: block.id, presentation: presentation, style: state.style, editable: state.editable)
                 view.delegate = self
                 addSubview(view, positioned: .below, relativeTo: dropIndicator)
                 viewsByID[block.id] = view
@@ -296,6 +297,25 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         store?.leaveEditing()
     }
 
+    func blockRequestsVersionStep(_ block: BlockView, by delta: Int) {
+        syncFocus(from: block)
+        store?.switchVersion(blockID: block.blockID, by: delta)
+    }
+
+    func blockVersionMenu(_ block: BlockView) -> NSMenu? {
+        guard let store else { return nil }
+        syncFocus(from: block)
+        return VersionMenu.make(for: block.blockID, store: store)
+    }
+
+    /// Before acting on a block from its controls, make sure the store knows the cursor position.
+    private func syncFocus(from block: BlockView) {
+        if block.textView.window?.firstResponder === block.textView {
+            store?.selection = block.textView.selectedRange()
+            store?.focusDidChange(to: block.blockID, editing: true)
+        }
+    }
+
     // MARK: - "+" between blocks (SPEC §5.1)
 
     override func updateTrackingAreas() {
@@ -366,8 +386,8 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         } else {
             y = blockViews[blockViews.count - 1].frame.maxY + Self.blockSpacing / 2
         }
-        let x = first.frame.minX + BlockView.gutter
-        dropIndicator.frame = NSRect(x: x, y: y - 1, width: first.frame.width - BlockView.gutter, height: 2)
+        let area = first.blockArea
+        dropIndicator.frame = NSRect(x: first.frame.minX + area.minX, y: y - 1, width: area.width, height: 2)
         dropIndicator.isHidden = false
     }
 
@@ -417,7 +437,8 @@ struct CanvasRepresentable: NSViewRepresentable {
             isEditing: store.isEditing,
             focusRequest: store.focusRequest,
             style: style,
-            editable: !store.isReadOnly
+            editable: !store.isReadOnly,
+            hideAllReferences: store.document.settings.hideAllReferences
         ))
     }
 }

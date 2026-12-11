@@ -1,0 +1,199 @@
+import AppKit
+import Testing
+import WritingCore
+@testable import WritingApp
+
+@Suite("Store: versions")
+@MainActor
+struct VersionStoreTests {
+    @Test func newBlankVersionIsOneUndoStepAndFocusesTheBlock() async throws {
+        let (store, undo) = try await TestSupport.store(["Draft"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.blank) }
+        let block = try #require(store.document.block(id: id))
+        #expect(block.versions.count == 2 && block.currentVersion.text.isEmpty)
+        #expect(store.focusRequest?.target == FocusTarget(blockID: id, selection: nil))
+        #expect(undo.undoActionName == "New Blank Version")
+        undo.undo()
+        #expect(store.document.block(id: id)?.versions.count == 1)
+        undo.redo()
+        #expect(store.document.block(id: id)?.versions.count == 2)
+    }
+
+    @Test func switchingIsUndoableAndKeepsSelectionMode() async throws {
+        let (store, undo) = try await TestSupport.store(["Draft"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        store.focusDidChange(to: id, editing: false)
+        #expect(store.canSwitchFocusedVersion(by: -1) && !store.canSwitchFocusedVersion(by: 1))
+        TestSupport.step(undo) { store.switchFocusedVersion(by: -1) }
+        #expect(store.focusedBlock?.currentVersion.number == 1)
+        #expect(store.focusRequest?.target.editing == false)
+        undo.undo()
+        #expect(store.focusedBlock?.currentVersion.number == 2)
+    }
+
+    @Test func typingAfterNewVersionIsSeparateUndoStep() async throws {
+        let (store, undo) = try await TestSupport.store(["Draft"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.userEditedText("Draft!", blockID: id) }
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) { store.userEditedText("Draft! again", blockID: id) }
+        #expect(store.focusedBlock?.versions.map(\.text) == ["Draft!", "Draft! again"])
+        undo.undo()   // typing in v2
+        #expect(store.focusedBlock?.versions.map(\.text) == ["Draft!", "Draft!"])
+        undo.undo()   // new version
+        #expect(store.focusedBlock?.versions.count == 1)
+        #expect(store.focusedBlock?.currentVersion.text == "Draft!")
+    }
+
+    @Test func referenceTogglesAndPinsAreUndoable() async throws {
+        let (store, undo) = try await TestSupport.store(["Draft"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        let v1 = try #require(store.focusedBlock?.currentVersionID)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) { store.toggleReference() }
+        #expect(store.focusedBlock?.showsReference == false)
+        TestSupport.step(undo) { store.pinReference(v1, blockID: id) }
+        #expect(store.focusedBlock?.referenceVersionID == v1)
+        #expect(store.focusedBlock?.showsReference == true)       // pinning shows it
+        TestSupport.step(undo) { store.toggleHideAllReferences() }
+        #expect(store.document.settings.hideAllReferences)
+        undo.undo()
+        undo.undo()
+        #expect(store.focusedBlock?.referenceVersionID == nil)
+        #expect(store.focusedBlock?.showsReference == false)
+    }
+
+    @Test func newVersionOnPristineBlockIsIgnored() async throws {
+        let store = DocumentStore(clock: ManualClock())     // one pristine empty block
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        store.undoManager = undo
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.blank) }
+        #expect(store.focusedBlock?.versions.count == 1)
+        #expect(undo.undoActionName.isEmpty)
+    }
+}
+
+@Suite("Canvas: versions")
+@MainActor
+struct VersionCanvasTests {
+    @Test func referenceAppearsBelowTextAndGrowsTheBlock() async throws {
+        let (store, undo) = try await TestSupport.store(["First draft of a thought."])
+        let id = store.document.blocks[0].id
+        let scroll = TestSupport.canvas(for: store)
+        let view = scroll.canvas.blockViews[0]
+        let before = view.frame.height
+        #expect(view.referenceTextView.isHidden)
+
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.blank) }
+        TestSupport.sync(scroll, store)
+        #expect(view.text.isEmpty)
+        #expect(!view.referenceTextView.isHidden)
+        #expect(view.referenceTextView.string == "First draft of a thought.")
+        #expect(!view.referenceTextView.isEditable && view.referenceTextView.isSelectable)
+        #expect(view.referenceTextView.frame.minY > view.textView.frame.maxY)
+        #expect(view.frame.height > before)
+        #expect(view.presentation.versionNumber == 2 && view.presentation.versionCount == 2)
+        #expect(view.versionControl.title == "v2 / 2")
+        #expect(view.versionControl.alphaValue == 1)                       // focused → visible
+        #expect(view.versionControl.frame.minX >= view.blockArea.maxX)     // in the right margin
+        #expect(view.versionControl.frame.maxX <= view.bounds.maxX)
+
+        TestSupport.step(undo) { store.toggleHideAllReferences() }
+        TestSupport.sync(scroll, store)
+        #expect(view.referenceTextView.isHidden)
+        #expect(view.frame.height == before)
+    }
+
+    @Test func versionControlSitsInTheRightMarginFromTheFirstLayout() async throws {
+        let (store, _) = try await TestSupport.store(["One", "Two"])
+        let scroll = TestSupport.canvas(for: store)
+        for view in scroll.canvas.blockViews {
+            #expect(view.versionControl.frame.minX >= view.blockArea.maxX)
+            #expect(view.versionControl.frame.maxX <= view.bounds.maxX)
+        }
+    }
+
+    @Test func switchingVersionShowsItsText() async throws {
+        let (store, undo) = try await TestSupport.store(["One"])
+        let id = store.document.blocks[0].id
+        let scroll = TestSupport.canvas(for: store)
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) { store.userEditedText("One, rewritten", blockID: id) }
+        TestSupport.sync(scroll, store)
+        let view = scroll.canvas.blockViews[0]
+        #expect(view.text == "One, rewritten")
+        #expect(view.referenceTextView.string == "One")
+        TestSupport.step(undo) { store.switchFocusedVersion(by: -1) }
+        TestSupport.sync(scroll, store)
+        #expect(view.text == "One")
+        #expect(view.referenceTextView.string == "One, rewritten")   // v1 → reference is v2
+    }
+
+    @Test func typingIntoNewVersionThroughTheTextView() async throws {
+        let (store, _) = try await TestSupport.store(["One"], groupsByEvent: true)
+        let id = store.document.blocks[0].id
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        let view = scroll.canvas.blockViews[0]
+        window.makeFirstResponder(view.textView)
+        store.newVersion(.blank)
+        TestSupport.sync(scroll, store)
+        view.textView.insertText("Two", replacementRange: view.textView.selectedRange())
+        let block = try #require(store.document.block(id: id))
+        #expect(block.versions.map(\.text) == ["One", "Two"])
+        #expect(block.currentVersion.firstEditedAt != nil)
+    }
+
+    @Test func versionMenuListsVersionsAndActions() async throws {
+        let (store, undo) = try await TestSupport.store(["One"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        let menu = try #require(VersionMenu.make(for: id, store: store))
+        let titles = menu.items.map(\.title)
+        #expect(titles[0].hasPrefix("v2") && titles[1].hasPrefix("v1"))
+        #expect(menu.items[0].state == .on)
+        #expect(titles.contains("New Blank Version") && titles.contains("Hide Reference"))
+        // Choosing v1 in the menu switches to it.
+        let item = menu.items[1]
+        TestSupport.step(undo) { (item.target as? MenuAction)?.run() }
+        #expect(store.document.block(id: id)?.currentVersion.number == 1)
+    }
+
+    /// Renders a canvas with references when RENDER=1 (see CLAUDE.md).
+    @Test func renderVersions() async throws {
+        guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }
+        let (store, undo) = try await TestSupport.store([
+            "The opening paragraph, settled after a few tries.",
+            "The second thought keeps changing; this is the *third* attempt at saying it plainly.",
+            "A closing line.",
+        ])
+        let id = store.document.blocks[1].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) {
+            store.userEditedText("The second thought, rewritten: shorter and **clearer** than before.", blockID: id)
+        }
+        let scroll = TestSupport.canvas(for: store, width: 1100, height: 520)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        scroll.layoutSubtreeIfNeeded()
+        let rep = try #require(scroll.bitmapImageRepForCachingDisplay(in: scroll.bounds))
+        scroll.cacheDisplay(in: scroll.bounds, to: rep)
+        let png = try #require(rep.representation(using: .png, properties: [:]))
+        try png.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("canvas-m2.png"))
+    }
+}

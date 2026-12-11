@@ -36,7 +36,8 @@ enum TestSupport {
     static func sync(_ scroll: CanvasScrollView, _ store: DocumentStore, style: TextStyle = TextStyle(typeface: .sans, size: 15)) {
         scroll.canvas.sync(CanvasState(blocks: store.document.blocks, focusedBlockID: store.focusedBlockID,
                                        isEditing: store.isEditing, focusRequest: store.focusRequest,
-                                       style: style, editable: !store.isReadOnly))
+                                       style: style, editable: !store.isReadOnly,
+                                       hideAllReferences: store.document.settings.hideAllReferences))
     }
 }
 

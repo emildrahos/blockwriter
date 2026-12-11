@@ -5,9 +5,10 @@ import WritingCore
 /// bold/italic fonts on the content, markers stay visible in `inkFaint`
 /// (iA Writer style, SPEC §5.12).
 enum MarkdownStyler {
-    static func apply(_ style: TextStyle, to storage: NSTextStorage) {
+    static func apply(_ style: TextStyle, to storage: NSTextStorage,
+                      color: NSColor = Theme.ink, markerColor: NSColor = Theme.inkFaint) {
         let full = NSRange(location: 0, length: storage.length)
-        storage.setAttributes(style.baseAttributes, range: full)
+        storage.setAttributes(style.attributes(color: color), range: full)
         guard full.length > 0 else { return }
 
         let spans = MarkdownScanner.spans(in: storage.string)
@@ -29,6 +30,6 @@ enum MarkdownStyler {
         for r in bold.subtracting(both).rangeView { storage.addAttribute(.font, value: style.boldFont, range: NSRange(r)) }
         for r in italic.subtracting(both).rangeView { storage.addAttribute(.font, value: style.italicFont, range: NSRange(r)) }
         for r in both.rangeView { storage.addAttribute(.font, value: style.boldItalicFont, range: NSRange(r)) }
-        for r in markers.rangeView { storage.addAttribute(.foregroundColor, value: Theme.inkFaint, range: NSRange(r)) }
+        for r in markers.rangeView { storage.addAttribute(.foregroundColor, value: markerColor, range: NSRange(r)) }
     }
 }

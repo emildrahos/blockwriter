@@ -9,6 +9,7 @@ struct DocumentWindow: View {
     private let preferences = Preferences.shared
 
     static let sidebarWidth: CGFloat = 230
+    static let inspectorWidth: CGFloat = 260
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,6 +24,12 @@ struct DocumentWindow: View {
                     Rectangle().fill(Color.hairline).frame(width: 1)
                 }
                 CanvasRepresentable(store: store, style: preferences.textStyle)
+                if store.showsInspector {
+                    Rectangle().fill(Color.hairline).frame(width: 1)
+                    InspectorView(store: store)
+                        .frame(width: Self.inspectorWidth)
+                        .transition(.move(edge: .trailing))
+                }
             }
         }
         .background(Color.paper)
@@ -39,6 +46,17 @@ struct DocumentWindow: View {
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 BlockToolbar(store: store)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                VersionToolbarMenu(store: store)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { store.showsInspector.toggle() }
+                } label: {
+                    Label("Inspector", systemImage: "sidebar.right")
+                }
+                .help("Toggle Inspector (⌥⌘I)")
             }
         }
         .focusedSceneValue(\.documentStore, store)
@@ -83,6 +101,31 @@ private struct BlockToolbar: View {
         }
         .help("Move Block to Trash (⇧⌘⌫)")
         .disabled(!hasFocus)
+    }
+}
+
+/// Version actions for the focused block (SPEC §5.2), mirroring the Version menu.
+private struct VersionToolbarMenu: View {
+    let store: DocumentStore
+
+    private var block: Block? { store.isReadOnly ? nil : store.focusedBlock }
+
+    var body: some View {
+        Menu {
+            Button("New Blank Version") { store.newVersion(.blank) }
+                .disabled(block?.currentVersion.isPristineEmpty != false)
+            Button("Duplicate as New Version") { store.newVersion(.duplicate) }
+                .disabled(block?.currentVersion.isPristineEmpty != false)
+            Divider()
+            Button("Previous Version") { store.switchFocusedVersion(by: -1) }
+                .disabled(block == nil || !store.canSwitchFocusedVersion(by: -1))
+            Button("Next Version") { store.switchFocusedVersion(by: 1) }
+                .disabled(block == nil || !store.canSwitchFocusedVersion(by: 1))
+        } label: {
+            Label("Versions", systemImage: "square.stack")
+        }
+        .help("Versions")
+        .disabled(block == nil)
     }
 }
 

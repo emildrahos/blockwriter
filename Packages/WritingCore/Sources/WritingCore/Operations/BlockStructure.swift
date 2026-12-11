@@ -200,10 +200,11 @@ extension WritingDocument {
         return true
     }
 
-    /// The document as it is written to disk: pristine-empty blocks are left
-    /// out (keeping at least one active block). See SPEC §11.
+    /// The document as it is written to disk: pristine-empty versions and
+    /// blocks are left out (keeping at least one active block). See SPEC §11.
     public func prunedForSaving() -> WritingDocument {
         var copy = self
+        copy.pruneVersionsForSaving()
         copy.parked.removeAll { $0.isPristineEmpty }
         let kept = copy.blocks.filter { !$0.isPristineEmpty }
         copy.blocks = kept.isEmpty ? Array(copy.blocks.prefix(1)) : kept
