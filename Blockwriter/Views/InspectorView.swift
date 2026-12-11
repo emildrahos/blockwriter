@@ -201,8 +201,8 @@ private struct VersionRow: View {
         .padding(8)
         .background {
             RoundedRectangle(cornerRadius: 6)
-                .fill(isCurrent ? Color.white : Color.clear)
-                .stroke(isCurrent ? Color(nsColor: Theme.activeBlockStroke) : Color.hairline, lineWidth: 1)
+                .fill(isCurrent ? Color.activeBlockFill : Color.clear)
+                .stroke(isCurrent ? Color.activeBlockStroke : Color.hairline, lineWidth: 1)
         }
     }
 
@@ -306,7 +306,7 @@ private struct BlockMetaSection: View {
             }
             .id(block.id)
             .frame(minHeight: 90)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.white))
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.activeBlockFill))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.hairline, lineWidth: 1))
             Text("Private: never exported or counted.")
                 .font(.system(size: 10))

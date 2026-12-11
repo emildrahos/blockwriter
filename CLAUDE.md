@@ -47,7 +47,7 @@ Three layers; dependencies only point downwards.
    - `Canvas/ReadModeView.swift`: read mode, one non-editable `NSTextView` rendering `finalCopyBlocks` with markers removed; shown over the (hidden, still alive) canvas.
    - `App/FileTransfer.swift`: save/open panels for export and import. Import hands its `WritingDocument` to `PendingImport`, then calls SwiftUI's `newDocument(contentType:)`; `makeDocument` picks it up.
    - `Views/` SwiftUI chrome: `DocumentWindow` (Notes-style `NavigationSplitView` + `.inspector`, per-column toolbar), `SidebarView` (outline, Parked, Trash; `onMove` reorder), `InspectorView` (versions of the focused block, reference settings, document statistics), `FooterView` (one-line stats; `FooterText` holds the wording). `DocumentStore.statistics` caches counts per version text. `App/Commands.swift` = menus, using `@FocusedValue(\.documentStore)`.
-   - `Design/` `Theme` colour tokens (§6), `Typography` (`Preferences` = app-wide font/custom family, size, weight, line spacing, block width, typewriter, markers; `TextStyle` builds fonts and metrics from them). `Views/SettingsView.swift` = the Settings scene (Text, Editor tabs).
+   - `Design/` `Theme` colour tokens (§6): dynamic `NSColor`s resolved from `Palette.of(Theme.family, dark:)` at draw time (Warm/Neutral × light/dark); the SwiftUI `Color` tokens read `Preferences.themeFamily` so views re-render; `TextStyle` carries the theme so the canvas restyles on a theme change; layer colours (`cgColor`) must be re-resolved in `viewDidChangeEffectiveAppearance`. `Typography` (`Preferences` = app-wide font/custom family, size, weight, line spacing, block width, typewriter, markers; `TextStyle` builds fonts and metrics from them). `Views/SettingsView.swift` = the Settings scene (Text, Appearance, Editor tabs).
 
 ## Conventions
 
@@ -59,5 +59,5 @@ Three layers; dependencies only point downwards.
 - Never rely on `DispatchQueue.main.async` / `Task.sleep` in store logic that tests must observe: the hosted test runner doesn't drain the main queue between awaits. Canvas focus requests are async on purpose (outside SwiftUI updates); the store itself stays synchronous.
 - App target uses default `MainActor` isolation; requirements called off-main (document reader/writer, `UTType` statics) are explicitly `nonisolated`.
 - Structural actions = one undo step each (snapshot-based, M1+). Typing is coalesced per block/version (2 s pause or a new line breaks the group).
-- No third-party dependencies. Light mode only. No spell check / substitutions anywhere.
+- No third-party dependencies. Light and dark themes: never hard-code colours, use `Theme`/`Color` tokens. No spell check / substitutions anywhere.
 - After each milestone: `make test`, update this file if architecture changed, commit, stop for review.

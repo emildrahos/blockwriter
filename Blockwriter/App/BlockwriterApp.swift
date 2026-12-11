@@ -21,8 +21,8 @@ struct BlockwriterApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // Light mode only (SPEC §6).
-        NSApp.appearance = NSAppearance(named: .aqua)
+        // Light, dark or system (Settings ▸ Appearance; SPEC §11).
+        Preferences.shared.applyAppearance()
     }
 }
 

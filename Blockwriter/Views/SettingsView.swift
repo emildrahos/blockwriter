@@ -6,10 +6,10 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("Text", systemImage: "textformat") { TextSettingsView() }
+            Tab("Appearance", systemImage: "paintpalette") { AppearanceSettingsView() }
             Tab("Editor", systemImage: "square.and.pencil") { EditorSettingsView() }
         }
         .frame(width: 520)
-        .preferredColorScheme(.light)
     }
 }
 
@@ -132,4 +132,91 @@ struct EditorSettingsView: View {
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+struct AppearanceSettingsView: View {
+    @Bindable private var prefs = Preferences.shared
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Theme") {
+                    HStack(spacing: 14) {
+                        ForEach(ThemeFamily.allCases) { family in
+                            ThemeCard(family: family, dark: colorScheme == .dark,
+                                      selected: prefs.themeFamily == family) { prefs.themeFamily = family }
+                        }
+                    }
+                }
+                Picker("Mode", selection: $prefs.appearanceMode) {
+                    ForEach(AppearanceMode.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle(isOn: $prefs.usesSystemAccent) {
+                    Text("Use system accent colour")
+                    Text("For the selected block's outline, the version dot and drop marks.")
+                }
+            } footer: {
+                Text(note).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var note: String {
+        switch prefs.themeFamily {
+        case .warm: "Warm paper tones. In dark mode, a dark brown-grey page with paper-coloured text."
+        case .neutral: "Neutral greys like Notes, with the system accent and selection colours."
+        }
+    }
+}
+
+/// A small page with two blocks in the family's colours (for the current mode).
+private struct ThemeCard: View {
+    let family: ThemeFamily
+    let dark: Bool
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let palette = Palette.of(family, dark: dark)
+        let accent = palette.accent.map { Color(nsColor: NSColor(hex: $0)) } ?? Color.accentColor
+        Button(action: action) {
+            VStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
+                    block(palette, fill: palette.activeBlockFill, stroke: palette.activeBlockStroke, lines: [0.9, 0.6])
+                    block(palette, fill: palette.blockFill, stroke: nil, lines: [0.8, 0.5])
+                }
+                .padding(8)
+                .frame(width: 96, height: 66)
+                .background(hex(palette.paper), in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7)
+                    .strokeBorder(selected ? accent : Color.secondary.opacity(0.25), lineWidth: selected ? 2.5 : 1))
+                Text(family.displayName)
+                    .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? .primary : .secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(family.displayName) theme")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func block(_ palette: Palette, fill: UInt32, stroke: UInt32?, lines: [CGFloat]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(lines.indices, id: \.self) { i in
+                Capsule().fill(hex(palette.inkFaint)).frame(width: 64 * lines[i], height: 3)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(hex(fill), in: RoundedRectangle(cornerRadius: 4))
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(stroke.map(hex) ?? .clear, lineWidth: 1))
+    }
+
+    private func hex(_ value: UInt32) -> Color { Color(nsColor: NSColor(hex: value)) }
 }

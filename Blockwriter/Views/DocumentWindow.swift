@@ -46,7 +46,6 @@ struct DocumentWindow: View {
                 }
         }
         .frame(minWidth: 620, minHeight: 420)
-        .preferredColorScheme(.light)
         .toolbar { toolbarContent }
         .focusedSceneValue(\.documentStore, store)
         .onAppear { store.undoManager = undoManager }

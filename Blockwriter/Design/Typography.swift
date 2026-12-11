@@ -111,6 +111,34 @@ final class Preferences {
         didSet { UserDefaults.standard.set(typewriterScrolling, forKey: "typewriterScrolling") }
     }
 
+    /// Settings ▸ Appearance.
+    var themeFamily: ThemeFamily {
+        didSet {
+            UserDefaults.standard.set(themeFamily.rawValue, forKey: "themeFamily")
+            Theme.family = themeFamily
+        }
+    }
+
+    var appearanceMode: AppearanceMode {
+        didSet {
+            UserDefaults.standard.set(appearanceMode.rawValue, forKey: "appearanceMode")
+            applyAppearance()
+        }
+    }
+
+    /// Use the system accent colour instead of the theme's.
+    var usesSystemAccent: Bool {
+        didSet {
+            UserDefaults.standard.set(usesSystemAccent, forKey: "usesSystemAccent")
+            Theme.usesSystemAccent = usesSystemAccent
+        }
+    }
+
+    /// Sets the app's appearance from `appearanceMode` (call at launch and on change).
+    func applyAppearance() {
+        NSApp?.appearance = appearanceMode.appearance
+    }
+
     /// Show the `**` / `*` markers (faint) instead of only the rendered emphasis (SPEC §11).
     var showsMarkdownMarkers: Bool {
         didSet { UserDefaults.standard.set(showsMarkdownMarkers, forKey: "showsMarkdownMarkers") }
@@ -129,11 +157,17 @@ final class Preferences {
         blockWidth = BlockWidth(rawValue: defaults.string(forKey: "blockWidth") ?? "") ?? .medium
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
         showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
+        themeFamily = ThemeFamily(rawValue: defaults.string(forKey: "themeFamily") ?? "") ?? .warm
+        appearanceMode = AppearanceMode(rawValue: defaults.string(forKey: "appearanceMode") ?? "") ?? .light
+        usesSystemAccent = defaults.bool(forKey: "usesSystemAccent")
+        Theme.family = themeFamily
+        Theme.usesSystemAccent = usesSystemAccent
     }
 
     var textStyle: TextStyle {
         TextStyle(typeface: typeface, size: textSize, showsMarkers: showsMarkdownMarkers,
-                  customFamily: customFontFamily, weight: bodyWeight, lineSpacing: lineSpacing, blockWidth: blockWidth)
+                  customFamily: customFontFamily, weight: bodyWeight, lineSpacing: lineSpacing, blockWidth: blockWidth,
+                  theme: themeFamily, systemAccent: usesSystemAccent)
     }
 
     /// Picks a built-in typeface (clears any custom family).
@@ -174,6 +208,10 @@ struct TextStyle: Equatable {
     var weight: BodyWeight = .light
     var lineSpacing: LineSpacing = .normal
     var blockWidth: BlockWidth = .medium
+    /// Not used for layout: a theme change makes the style differ, so the canvas and
+    /// read mode restyle and redraw everything in the new colours.
+    var theme: ThemeFamily = .warm
+    var systemAccent = false
 
     func makeFont(size: CGFloat, weight: NSFont.Weight) -> NSFont {
         if let customFamily, let font = Self.font(family: customFamily, size: size, weight: weight) {

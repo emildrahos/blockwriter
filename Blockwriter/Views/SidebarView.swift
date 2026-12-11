@@ -138,11 +138,11 @@ struct SidebarView: View {
         let focused = id == store.focusedBlockID
         let hovered = id == hoveredID && !focused
         return RoundedRectangle(cornerRadius: 6)
-            .fill(focused ? Color.white : (hovered ? Color.hairline : Color.clear))
+            .fill(focused ? Color.activeBlockFill : (hovered ? Color.hairline : Color.clear))
             .overlay {
                 if focused {
                     RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(Color(nsColor: Theme.activeBlockStroke), lineWidth: 1)
+                        .strokeBorder(Color.activeBlockStroke, lineWidth: 1)
                 }
             }
             .padding(.horizontal, 6)

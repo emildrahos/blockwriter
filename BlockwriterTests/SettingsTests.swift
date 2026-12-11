@@ -88,4 +88,77 @@ struct SettingsTests {
             try png.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png"))
         }
     }
+
+    @Test func paletteFollowsFamilyAndAppearance() {
+        let prefs = Preferences.shared
+        let saved = (prefs.themeFamily, prefs.usesSystemAccent)
+        defer { prefs.themeFamily = saved.0; prefs.usesSystemAccent = saved.1 }
+        func resolved(_ color: NSColor, dark: Bool) -> NSColor {
+            var result = color
+            NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                result = color.usingColorSpace(.sRGB)!
+            }
+            return result
+        }
+        prefs.themeFamily = .warm
+        #expect(resolved(Theme.paper, dark: false) == NSColor(hex: 0xFAF6EE).usingColorSpace(.sRGB))
+        #expect(resolved(Theme.paper, dark: true) == NSColor(hex: Palette.warmDark.paper).usingColorSpace(.sRGB))
+        prefs.themeFamily = .neutral
+        #expect(resolved(Theme.paper, dark: false) == NSColor(hex: 0xFFFFFF).usingColorSpace(.sRGB))
+        prefs.themeFamily = .warm
+        prefs.usesSystemAccent = true
+        #expect(resolved(Theme.accent, dark: false) == NSColor.controlAccentColor.usingColorSpace(.sRGB))
+        // A theme change makes the text style differ, so the canvas restyles everything.
+        let warmStyle = prefs.textStyle
+        prefs.themeFamily = .neutral
+        #expect(prefs.textStyle != warmStyle)
+    }
+
+    /// Renders the window in every theme and mode, and the Appearance tab, when RENDER=1.
+    @Test func renderThemes() async throws {
+        guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }
+        let prefs = Preferences.shared
+        let saved = prefs.themeFamily
+        defer { prefs.themeFamily = saved }
+        let (store, undo) = try await TestSupport.store([
+            "The harbour was grey that morning, and the gulls had gone quiet.",
+            "She counted the **boats** twice. Nobody came to the *pier*.",
+            "By noon the fog had lifted from the bay.",
+        ])
+        let id = store.document.blocks[1].id
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) { store.userEditedText("She counted the **boats** twice, then a third time. Nobody came to the *pier*.", blockID: id) }
+        TestSupport.step(undo) { store.setLabel(.sage, blockID: store.document.blocks[0].id) }
+        for family in ThemeFamily.allCases {
+            for dark in [false, true] {
+                prefs.themeFamily = family
+                let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                let host = NSHostingViewFactory.make(store)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+                window.appearance = appearance
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(300))
+                host.layoutSubtreeIfNeeded()
+                try write(host, "theme-\(family.rawValue)-\(dark ? "dark" : "light")")
+
+                let settings = NSHostingView(rootView: AppearanceSettingsView().frame(width: 520))
+                settings.frame.size = settings.fittingSize
+                let settingsWindow = NSWindow(contentRect: settings.frame, styleMask: [.titled], backing: .buffered, defer: false)
+                settingsWindow.appearance = appearance
+                settingsWindow.contentView = settings
+                settings.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(100))
+                try write(settings, "settings-appearance-\(family.rawValue)-\(dark ? "dark" : "light")")
+            }
+        }
+    }
+
+    private func write(_ view: NSView, _ name: String) throws {
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let png = try #require(rep.representation(using: .png, properties: [:]))
+        try png.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png"))
+    }
 }

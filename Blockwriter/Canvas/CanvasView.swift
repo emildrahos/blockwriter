@@ -84,16 +84,31 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     override var isOpaque: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
+    /// Layer colours don't follow dynamic colours by themselves: resolve them again
+    /// after a light/dark or theme change.
+    func updateThemeColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            dropIndicator.layer?.backgroundColor = Theme.accent.cgColor
+        }
+        needsDisplay = true
+        shelfHeader.needsDisplay = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateThemeColors()
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         registerForDraggedTypes([.writingBlock])
 
         dropIndicator.wantsLayer = true
-        dropIndicator.layer?.backgroundColor = Theme.accent.cgColor
         dropIndicator.layer?.cornerRadius = 1
         dropIndicator.isHidden = true
         addSubview(dropIndicator)
+        updateThemeColors()
 
         plusButton.image = NSImage(systemSymbolName: "plus.circle", accessibilityDescription: "New block here")
         plusButton.isBordered = false
@@ -156,7 +171,9 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             for view in blockViews {
                 view.setStyle(state.style)
                 view.setEditable(state.editable)
+                view.needsDisplay = true
             }
+            updateThemeColors()
             style = state.style
             editable = state.editable
         }
