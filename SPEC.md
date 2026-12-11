@@ -502,6 +502,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - The title always follows the file name; export uses it. The stored `title` field mirrors the file name on save.
 
 ### Layout & misc
+- **Sidebar rows** (user request): 13 pt titles, 11 pt version badge, 12 pt section headers; the focused row is white with the light block outline (no left rule), a hovered row gets a `hairline`-coloured tint.
 - The sidebar and inspector backgrounds and their hairlines run up under the (backdrop-less) toolbar to the top of the window (user request), like Notes/Mail.
 - The window uses a custom three-pane layout (sidebar · canvas · inspector) with paper-coloured panes, not `NavigationSplitView`, to avoid glass chrome and to support focus-mode edge-hover.
 - Paste as Blocks with no focused block appends at the end of the active blocks. Find expands the Parked shelf when a match is in a parked block.

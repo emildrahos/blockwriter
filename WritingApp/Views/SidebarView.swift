@@ -6,6 +6,7 @@ struct SidebarView: View {
     let store: DocumentStore
     @State private var showsParked = true
     @State private var showsTrash = false
+    @State private var hoveredID: UUID?
 
     var body: some View {
         List {
@@ -14,6 +15,9 @@ struct SidebarView: View {
                     OutlineRow(row: OutlineRowModel(block), isFocused: block.id == store.focusedBlockID)
                         .contentShape(Rectangle())
                         .onTapGesture { store.focusBlock(block.id) }
+                        .onHover { inside in
+                            if inside { hoveredID = block.id } else if hoveredID == block.id { hoveredID = nil }
+                        }
                         .listRowBackground(rowBackground(block.id))
                         .listRowSeparator(.hidden)
                 }
@@ -48,18 +52,24 @@ struct SidebarView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background { Color.paperSunken.ignoresSafeArea(edges: .top) }   // up under the toolbar
-        .environment(\.defaultMinListRowHeight, 26)
+        .environment(\.defaultMinListRowHeight, 30)
     }
 
+    /// Focused row: white with a light outline, like the active block on the canvas.
+    /// Hovered row: a soft darker tint.
     private func rowBackground(_ id: UUID) -> some View {
-        RoundedRectangle(cornerRadius: 5)
-            .fill(id == store.focusedBlockID ? Color(nsColor: Theme.activeBlockTint).opacity(1) : .clear)
-            .overlay(alignment: .leading) {
-                if id == store.focusedBlockID {
-                    Rectangle().fill(Color.accent.opacity(0.6)).frame(width: 2).padding(.vertical, 4)
+        let focused = id == store.focusedBlockID
+        let hovered = id == hoveredID && !focused
+        return RoundedRectangle(cornerRadius: 6)
+            .fill(focused ? Color.white : (hovered ? Color.hairline : Color.clear))
+            .overlay {
+                if focused {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color(nsColor: Theme.activeBlockStroke), lineWidth: 1)
                 }
             }
             .padding(.horizontal, 6)
+            .padding(.vertical, 1)
     }
 }
 
@@ -89,14 +99,14 @@ private struct OutlineRow: View, Equatable {
                 .fill(row.label.map { Color(nsColor: Theme.label($0)) } ?? .clear)
                 .frame(width: 6, height: 6)
             Text(row.title.isEmpty ? "Empty block" : row.title)
-                .font(.system(size: 12))
+                .font(.system(size: 13))
                 .foregroundStyle(row.title.isEmpty ? Color.inkFaint : (isFocused ? Color.ink : Color.inkSecondary))
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
             if row.versionCount > 1 {
                 Text("v\(row.currentNumber)")
-                    .font(.system(size: 10).monospacedDigit())
+                    .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(Color.inkFaint)
             }
         }
@@ -110,7 +120,7 @@ private struct SectionHeader: View {
 
     var body: some View {
         Text(count > 0 ? "\(title) (\(count))" : title)
-            .font(.system(size: 11, weight: .medium))
+            .font(.system(size: 12, weight: .medium))
             .foregroundStyle(Color.inkSecondary)
     }
 }
