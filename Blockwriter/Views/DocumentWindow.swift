@@ -43,6 +43,8 @@ struct DocumentWindow: View {
                 .inspector(isPresented: inspectorPresented) {
                     InspectorView(store: store)
                         .inspectorColumnWidth(min: 240, ideal: Self.inspectorWidth, max: 380)
+                        // The panel runs up under the toolbar like the sidebar (not the page colour).
+                        .background { Color(nsColor: .windowBackgroundColor).ignoresSafeArea(.container, edges: .top) }
                 }
         }
         .frame(minWidth: 620, minHeight: 420)
