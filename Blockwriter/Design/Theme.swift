@@ -54,18 +54,18 @@ nonisolated struct Palette: Sendable {
         ink: 0xE6DFD3, inkSecondary: 0xAFA597, inkFaint: 0x7C7368, hairline: 0x38322C,
         accent: 0xD08B57, selection: 0x5A4632, findMatch: 0x5B4A22, findCurrent: 0x8C6D24)
 
-    /// Neutral greys like Notes, with the system accent and selection colours.
+    /// Neutral greys like Notes: a quiet graphite accent, the system selection colour.
     static let neutralLight = Palette(
         paper: 0xFFFFFF, paperRaised: 0xFFFFFF, paperSunken: 0xF5F5F7, activeBlockTint: 0xF7F7F8,
         blockFill: 0xF4F4F5, activeBlockFill: 0xFFFFFF, activeBlockStroke: 0xD8D8DC,
         ink: 0x1D1D1F, inkSecondary: 0x6E6E73, inkFaint: 0xA1A1A6, hairline: 0xE5E5EA,
-        accent: nil, selection: nil, findMatch: 0xF7E7A8, findCurrent: 0xF2C94C)
+        accent: 0x76767C, selection: nil, findMatch: 0xF7E7A8, findCurrent: 0xF2C94C)
 
     static let neutralDark = Palette(
         paper: 0x1E1E1E, paperRaised: 0x2A2A2A, paperSunken: 0x181818, activeBlockTint: 0x232323,
         blockFill: 0x262627, activeBlockFill: 0x2E2E30, activeBlockStroke: 0x4A4A4D,
         ink: 0xE6E6E8, inkSecondary: 0xA1A1A6, inkFaint: 0x6E6E73, hairline: 0x38383A,
-        accent: nil, selection: nil, findMatch: 0x5A4E1C, findCurrent: 0x8C7520)
+        accent: 0x9C9CA2, selection: nil, findMatch: 0x5A4E1C, findCurrent: 0x8C7520)
 
     static func of(_ family: ThemeFamily, dark: Bool) -> Palette {
         switch (family, dark) {

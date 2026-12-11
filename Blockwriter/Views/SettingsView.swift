@@ -169,7 +169,7 @@ struct AppearanceSettingsView: View {
     private var note: String {
         switch prefs.themeFamily {
         case .warm: "Warm paper tones. In dark mode, a dark brown-grey page with paper-coloured text."
-        case .neutral: "Neutral greys like Notes, with the system accent and selection colours."
+        case .neutral: "Neutral greys like Notes, with a quiet graphite accent."
         }
     }
 }

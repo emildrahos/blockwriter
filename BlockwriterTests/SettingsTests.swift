@@ -68,7 +68,11 @@ struct SettingsTests {
         prefs.lineSpacing = .airy
         prefs.blockWidth = .full
         prefs.resetTextSettings()
-        #expect(prefs.textStyle == TextStyle(typeface: .sans, size: Preferences.defaultTextSize))
+        // Text settings only; the theme is not part of "Restore Defaults".
+        var expected = TextStyle(typeface: .sans, size: Preferences.defaultTextSize, showsMarkers: prefs.showsMarkdownMarkers)
+        expected.theme = prefs.themeFamily
+        expected.systemAccent = prefs.usesSystemAccent
+        #expect(prefs.textStyle == expected)
     }
 
     /// Renders the Settings window's Text tab when RENDER=1.
