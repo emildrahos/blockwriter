@@ -12,22 +12,31 @@ struct SidebarView: View {
 
     var body: some View {
         List {
-            Section {
+            // Header as an ordinary row: no section separators or pinned header bar.
+                SectionHeader(title: "Blocks", count: store.document.blocks.count, isExpanded: $showsBlocks)
+                    .dropDestination(for: String.self) { items, _ in
+                        drop(items, into: .active, at: store.document.blocks.count)
+                        return true
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .padding(.top, 6)
                 if showsBlocks {
                     ForEach(store.document.blocks) { block in
                         blockRow(block, parked: false)
                     }
                     .dropDestination(for: String.self) { items, index in drop(items, into: .active, at: index) }
                 }
-            } header: {
-                SectionHeader(title: "Blocks", count: store.document.blocks.count, isExpanded: $showsBlocks)
+
+            // Header as an ordinary row: no section separators or pinned header bar.
+                SectionHeader(title: "Parked", count: store.document.parked.count, isExpanded: $showsParked)
                     .dropDestination(for: String.self) { items, _ in
-                        drop(items, into: .active, at: store.document.blocks.count)
+                        drop(items, into: .parked, at: store.document.parked.count)
                         return true
                     }
-            }
-
-            Section {
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .padding(.top, 6)
                 if showsParked {
                     ForEach(store.document.parked) { block in
                         blockRow(block, parked: true)
@@ -48,15 +57,24 @@ struct SidebarView: View {
                             .listRowSeparator(.hidden)
                     }
                 }
-            } header: {
-                SectionHeader(title: "Parked", count: store.document.parked.count, isExpanded: $showsParked)
-                    .dropDestination(for: String.self) { items, _ in
-                        drop(items, into: .parked, at: store.document.parked.count)
-                        return true
-                    }
-            }
 
-            Section {
+            // Header as an ordinary row: no section separators or pinned header bar.
+                SectionHeader(title: "Trash", count: store.document.trash.count, isExpanded: $showsTrash) {
+                    if !store.document.trash.isEmpty && !store.isReadOnly {
+                        Button {
+                            TrashUI.confirmEmpty(store)
+                        } label: {
+                            Label("Empty", systemImage: "trash")
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .help("Permanently delete everything in the Trash…")
+                    }
+                }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .padding(.top, 6)
                 if showsTrash {
                     ForEach(store.document.trash, id: \.block.id) { item in
                         TrashRow(row: OutlineRowModel(item.block), isHovered: hoveredID == item.block.id) {
@@ -79,21 +97,6 @@ struct SidebarView: View {
                             .listRowSeparator(.hidden)
                     }
                 }
-            } header: {
-                SectionHeader(title: "Trash", count: store.document.trash.count, isExpanded: $showsTrash) {
-                    if !store.document.trash.isEmpty && !store.isReadOnly {
-                        Button {
-                            TrashUI.confirmEmpty(store)
-                        } label: {
-                            Label("Empty", systemImage: "trash")
-                                .labelStyle(.titleAndIcon)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.mini)
-                        .help("Permanently delete everything in the Trash…")
-                    }
-                }
-            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
