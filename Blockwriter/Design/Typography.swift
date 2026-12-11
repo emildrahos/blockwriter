@@ -79,7 +79,12 @@ final class Preferences {
 
     static let minTextSize: CGFloat = 12
     static let maxTextSize: CGFloat = 24
-    static let defaultTextSize: CGFloat = 15
+    static let defaultTextSize: CGFloat = 16
+    /// The default font (SPEC §11): Charter, a book face that ships with macOS.
+    static let defaultFontFamily = "Charter"
+    static var defaultFontFamilyIfInstalled: String? {
+        NSFontManager.shared.availableFontFamilies.contains(defaultFontFamily) ? defaultFontFamily : nil
+    }
 
     /// One of the built-in typefaces; ignored while `customFontFamily` is set.
     var typeface: Typeface {
@@ -147,8 +152,12 @@ final class Preferences {
     private init() {
         let defaults = UserDefaults.standard
         typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .sans
-        customFontFamily = defaults.string(forKey: "customFontFamily").flatMap {
-            NSFontManager.shared.availableFontFamilies.contains($0) ? $0 : nil   // font since uninstalled
+        if defaults.object(forKey: "customFontFamily") == nil && defaults.object(forKey: "typeface") == nil {
+            customFontFamily = Self.defaultFontFamilyIfInstalled                 // never chosen: the default
+        } else {
+            customFontFamily = defaults.string(forKey: "customFontFamily").flatMap {
+                NSFontManager.shared.availableFontFamilies.contains($0) ? $0 : nil   // font since uninstalled
+            }
         }
         let size = defaults.double(forKey: "textSize")
         textSize = size == 0 ? Self.defaultTextSize : min(max(CGFloat(size), Self.minTextSize), Self.maxTextSize)
@@ -181,7 +190,8 @@ final class Preferences {
 
     /// Restores every text setting to its default.
     func resetTextSettings() {
-        choose(.sans)
+        typeface = .sans                                   // fallback if Charter is missing
+        customFontFamily = Self.defaultFontFamilyIfInstalled
         textSize = Self.defaultTextSize
         bodyWeight = .light
         lineSpacing = .normal

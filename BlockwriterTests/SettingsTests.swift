@@ -69,7 +69,7 @@ struct SettingsTests {
         prefs.blockWidth = .full
         prefs.resetTextSettings()
         // Text settings only; the theme is not part of "Restore Defaults".
-        var expected = TextStyle(typeface: .sans, size: Preferences.defaultTextSize, showsMarkers: prefs.showsMarkdownMarkers)
+        var expected = TextStyle(typeface: .sans, size: 16, showsMarkers: prefs.showsMarkdownMarkers, customFamily: "Charter")
         expected.theme = prefs.themeFamily
         expected.systemAccent = prefs.usesSystemAccent
         #expect(prefs.textStyle == expected)
