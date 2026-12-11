@@ -42,20 +42,43 @@ private struct BlockVersionsSection: View {
     let block: Block
 
     private var editable: Bool { !store.isReadOnly }
+    @AppStorage("inspectorShowsOtherVersions") private var showsOtherVersions = false
+
+    private func basedOn(_ version: Version) -> Int? {
+        version.basedOnVersionID.flatMap { block.version(id: $0)?.number }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(block.versions.sorted { $0.number > $1.number }) { version in
-                VersionRow(version: version,
-                           basedOn: version.basedOnVersionID.flatMap { block.version(id: $0)?.number },
-                           isCurrent: version.id == block.currentVersionID,
-                           isReference: block.versions.count > 1 && block.referenceVersion?.id == version.id)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        guard editable else { return }
-                        store.switchVersion(blockID: block.id, to: version.id)
+            // The current version in full; the others on one line each, collapsed by default.
+            VersionRow(version: block.currentVersion,
+                       basedOn: basedOn(block.currentVersion),
+                       isCurrent: true,
+                       isReference: false)
+                .help("Current version")
+
+            let others = block.versions.filter { $0.id != block.currentVersionID }.sorted { $0.number > $1.number }
+            if !others.isEmpty {
+                DisclosureGroup(isExpanded: $showsOtherVersions) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(others) { version in
+                            CompactVersionRow(version: version,
+                                              basedOn: basedOn(version),
+                                              isReference: block.referenceVersion?.id == version.id)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    guard editable else { return }
+                                    store.switchVersion(blockID: block.id, to: version.id)
+                                }
+                                .help("Make v\(version.number) current")
+                        }
                     }
-                    .help(version.id == block.currentVersionID ? "Current version" : "Make v\(version.number) current")
+                    .padding(.top, 4)
+                } label: {
+                    Text(others.count == 1 ? "1 other version" : "\(others.count) other versions")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.inkSecondary)
+                }
             }
 
             HStack(spacing: 8) {
@@ -102,6 +125,40 @@ private struct BlockVersionsSection: View {
         let number = block.referenceVersion?.number
         if block.referenceVersionID == nil { return number.map { "Automatic (v\($0))" } ?? "Automatic" }
         return number.map { "v\($0)" } ?? "—"
+    }
+}
+
+/// A non-current version in one line: number, words, lineage, reference tag.
+private struct CompactVersionRow: View {
+    let version: Version
+    let basedOn: Int?
+    let isReference: Bool
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("v\(version.number)")
+                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.ink)
+            Text(TextStats.wordCount(version.text) == 1 ? "1 word" : "\(TextStats.wordCount(version.text)) words")
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(Color.inkSecondary)
+            if isReference {
+                Text("reference")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.inkFaint)
+            }
+            Spacer(minLength: 4)
+            if let basedOn {
+                Text("from v\(basedOn)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.inkFaint)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 6).fill(isHovered ? Color.hairline.opacity(0.7) : .clear))
+        .onHover { isHovered = $0 }
     }
 }
 

@@ -126,6 +126,8 @@ struct ShelfTests {
         let ids = store.document.blocks.map(\.id)
         TestSupport.step(undo) { store.setLabel(.sage, blockID: ids[0]) }
         TestSupport.step(undo) { store.userEditedNote("Check the date.", blockID: ids[0]) }
+        TestSupport.step(undo) { store.newVersion(.duplicate, blockID: ids[0]) }
+        TestSupport.step(undo) { store.newVersion(.duplicate, blockID: ids[0]) }
         TestSupport.step(undo) { store.moveBlock(ids[1], to: .parked, at: 0) }
         TestSupport.step(undo) { store.moveBlock(ids[3], to: .parked, at: 1) }
         TestSupport.step(undo) { store.setLabel(.clay, blockID: ids[3]) }
