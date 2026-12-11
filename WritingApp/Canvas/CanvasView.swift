@@ -104,7 +104,9 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         var ordered: [BlockView] = []
         ordered.reserveCapacity(state.blocks.count)
         for block in state.blocks {
-            let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences)
+            // The reference shows only while the block is being edited (SPEC §11).
+            let editingThis = state.isEditing && block.id == state.focusedBlockID
+            let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences || !editingThis)
             if let view = remaining.removeValue(forKey: block.id) {
                 view.setPresentation(presentation)
                 ordered.append(view)

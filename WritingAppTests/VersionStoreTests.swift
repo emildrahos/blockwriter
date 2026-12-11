@@ -115,6 +115,29 @@ struct VersionCanvasTests {
         #expect(view.frame.height == before)
     }
 
+    @Test func referenceIsHiddenWhenTheBlockIsNotBeingEdited() async throws {
+        let (store, undo) = try await TestSupport.store(["One", "Other"])
+        let id = store.document.blocks[0].id
+        let scroll = TestSupport.canvas(for: store)
+        let view = scroll.canvas.blockViews[0]
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.sync(scroll, store)
+        #expect(!view.referenceTextView.isHidden)
+
+        store.focusDidChange(to: id, editing: false)               // Esc: selected, not editing
+        TestSupport.sync(scroll, store)
+        #expect(view.referenceTextView.isHidden)
+
+        store.focusDidChange(to: store.document.blocks[1].id, editing: true)   // another block
+        TestSupport.sync(scroll, store)
+        #expect(view.referenceTextView.isHidden)
+
+        store.focusDidChange(to: id, editing: true)
+        TestSupport.sync(scroll, store)
+        #expect(!view.referenceTextView.isHidden)
+    }
+
     @Test func versionControlSitsInTheRightMarginFromTheFirstLayout() async throws {
         let (store, _) = try await TestSupport.store(["One", "Two"])
         let scroll = TestSupport.canvas(for: store)
@@ -183,7 +206,7 @@ struct VersionCanvasTests {
         ])
         let id = store.document.blocks[1].id
         store.focusDidChange(to: id, editing: true)
-        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) { store.newVersion(.duplicate) }   // block stays in editing → reference shown
         TestSupport.step(undo) {
             store.userEditedText("The second thought, rewritten: shorter and **clearer** than before.", blockID: id)
         }
