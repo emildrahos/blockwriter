@@ -1,6 +1,6 @@
-name: WritingApp
+name: Blockwriter
 options:
-  bundleIdPrefix: com.placeholder
+  bundleIdPrefix: com.emildrahos
   deploymentTarget:
     macOS: "27.0"
   createIntermediateGroups: true
@@ -22,76 +22,88 @@ packages:
     path: Packages/WritingCore
 
 targets:
-  WritingApp:
+  Blockwriter:
     type: application
     platform: macOS
     sources:
-      - path: WritingApp
+      - path: Blockwriter
     dependencies:
       - package: WritingCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.placeholder.writingapp
-        PRODUCT_NAME: WritingApp
+        PRODUCT_BUNDLE_IDENTIFIER: com.emildrahos.blockwriter
+        PRODUCT_NAME: Blockwriter
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
-        CODE_SIGN_ENTITLEMENTS: WritingApp/Resources/WritingApp.entitlements
+        CODE_SIGN_ENTITLEMENTS: Blockwriter/Resources/Blockwriter.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: NO
-        INFOPLIST_FILE: WritingApp/Resources/Info.plist
+        INFOPLIST_FILE: Blockwriter/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
     info:
-      path: WritingApp/Resources/Info.plist
+      path: Blockwriter/Resources/Info.plist
       properties:
-        CFBundleDisplayName: WritingApp
+        CFBundleDisplayName: Blockwriter
         CFBundleShortVersionString: "0.1"
         CFBundleVersion: "1"
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: ""
         CFBundleDocumentTypes:
-          - CFBundleTypeName: Writing Document
+          - CFBundleTypeName: Blockwriter Document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSTypeIsPackage: true
+            LSItemContentTypes: [com.emildrahos.blockwriter.document]
+          # Documents saved before the rename (.writing) still open (SPEC §11).
+          - CFBundleTypeName: Writing Document (legacy)
             CFBundleTypeRole: Editor
             LSHandlerRank: Owner
             LSTypeIsPackage: true
             LSItemContentTypes: [com.placeholder.writingapp.document]
         UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.emildrahos.blockwriter.document
+            UTTypeDescription: Blockwriter Document
+            UTTypeConformsTo: [com.apple.package, public.composite-content]
+            UTTypeTagSpecification:
+              public.filename-extension: [blockwriter]
+        UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.placeholder.writingapp.document
-            UTTypeDescription: Writing Document
+            UTTypeDescription: Writing Document (legacy)
             UTTypeConformsTo: [com.apple.package, public.composite-content]
             UTTypeTagSpecification:
               public.filename-extension: [writing]
     entitlements:
-      path: WritingApp/Resources/WritingApp.entitlements
+      path: Blockwriter/Resources/Blockwriter.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.files.user-selected.read-write: true
 
-  WritingAppTests:
+  BlockwriterTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - path: WritingAppTests
+      - path: BlockwriterTests
     dependencies:
-      - target: WritingApp
+      - target: Blockwriter
       - package: WritingCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.placeholder.writingapp.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.emildrahos.blockwriter.tests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/WritingApp.app/Contents/MacOS/WritingApp"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Blockwriter.app/Contents/MacOS/Blockwriter"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
 schemes:
-  WritingApp:
+  Blockwriter:
     build:
       targets:
-        WritingApp: all
+        Blockwriter: all
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - WritingAppTests
+        - BlockwriterTests
         - package: WritingCore/WritingCoreTests

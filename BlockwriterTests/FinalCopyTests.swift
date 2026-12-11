@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @Suite("Final copy: read mode, copy, paste as blocks")
 @MainActor

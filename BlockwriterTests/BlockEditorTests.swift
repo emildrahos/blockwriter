@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @Suite("Block editor")
 @MainActor
@@ -76,7 +76,7 @@ struct BlockEditorTests {
 
     /// Renders the canvas to a PNG for visual inspection when RENDER=1.
     /// The app is sandboxed, so the file lands in the container's tmp folder:
-    /// ~/Library/Containers/com.placeholder.writingapp/Data/tmp/canvas.png
+    /// ~/Library/Containers/com.emildrahos.blockwriter/Data/tmp/canvas.png
     @Test func renderSnapshot() throws {
         guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }
         let dir = FileManager.default.temporaryDirectory.path

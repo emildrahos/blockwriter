@@ -1,10 +1,10 @@
 SHELL       := /bin/bash
 .SHELLFLAGS := -o pipefail -c
 
-PROJECT   := WritingApp.xcodeproj
-SCHEME    := WritingApp
+PROJECT   := Blockwriter.xcodeproj
+SCHEME    := Blockwriter
 DERIVED   := build/DerivedData
-APP       := $(DERIVED)/Build/Products/Debug/WritingApp.app
+APP       := $(DERIVED)/Build/Products/Debug/Blockwriter.app
 XCB       := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS' -derivedDataPath $(DERIVED)
 
 .PHONY: gen build test core-test run clean
@@ -24,7 +24,7 @@ core-test:
 	cd Packages/WritingCore && swift test
 
 run: build
-	@pkill -x WritingApp && sleep 1 || true
+	@pkill -x Blockwriter && sleep 1 || true
 	open $(APP)
 
 clean:

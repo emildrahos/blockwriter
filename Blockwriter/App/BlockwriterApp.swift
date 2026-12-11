@@ -3,7 +3,7 @@ import SwiftUI
 import WritingCore
 
 @main
-struct WritingApp: App {
+struct BlockwriterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {

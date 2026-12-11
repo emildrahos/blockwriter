@@ -1,6 +1,6 @@
 import AppKit
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @MainActor
 enum TestSupport {

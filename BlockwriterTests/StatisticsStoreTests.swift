@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @Suite("Store: statistics")
 @MainActor

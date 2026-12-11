@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @Suite("Store & canvas: bold/italic, focus mode, typewriter, find")
 @MainActor

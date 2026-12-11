@@ -1,4 +1,4 @@
-# WritingApp
+# Blockwriter
 
 Native macOS writing app (SwiftUI + AppKit, macOS 27+, Swift 6 strict concurrency).
 **SPEC.md is the source of truth.** §11 records every agreed decision and deviation; add new ones there.
@@ -6,19 +6,19 @@ Native macOS writing app (SwiftUI + AppKit, macOS 27+, Swift 6 strict concurrenc
 ## Commands
 
 ```sh
-make gen        # regenerate WritingApp.xcodeproj from project.yml (XcodeGen; the .xcodeproj is not committed)
+make gen        # regenerate Blockwriter.xcodeproj from project.yml (XcodeGen; the .xcodeproj is not committed)
 make build      # gen + xcodebuild Debug build into build/DerivedData
 make run        # build, quit any running copy, open the app
-make test       # all tests via xcodebuild: WritingCoreTests (package) + WritingAppTests (hosted)
+make test       # all tests via xcodebuild: WritingCoreTests (package) + BlockwriterTests (hosted)
 make core-test  # fast loop: `swift test` on the pure model package only
 make clean
 ```
 
 Render the canvas offscreen for a visual check (no screen access needed):
 ```sh
-TEST_RUNNER_RENDER=1 xcodebuild -project WritingApp.xcodeproj -scheme WritingApp \
+TEST_RUNNER_RENDER=1 xcodebuild -project Blockwriter.xcodeproj -scheme Blockwriter \
   -destination 'platform=macOS' -derivedDataPath build/DerivedData test
-# → ~/Library/Containers/com.placeholder.writingapp/Data/tmp/canvas.png (the app is sandboxed)
+# → ~/Library/Containers/com.emildrahos.blockwriter/Data/tmp/canvas.png (the app is sandboxed)
 ```
 
 The CoreSimulator "out of date" and `linkd.autoShortcut` log lines during xcodebuild are harmless noise.
@@ -32,10 +32,10 @@ Three layers; dependencies only point downwards.
    - `Operations/` every document operation as a `mutating func` on `WritingDocument` (text edits, split/merge, versions, import/paste/export, parking, trash restore/empty, notes & labels).
    - `Text/` `MarkdownScanner` (emphasis spans as UTF-16 `NSRange`s, `stripMarkers`), `TextStats` (word/character counts), `Statistics.swift` (final copy, `DocumentStatistics` with a pluggable per-version counter).
    - Active time & daily log are applied inside `setCurrentText` (`ActiveTime.idleThreshold` = 300 s; pass `timeZone:` in tests).
-   - `IO/` `DocumentCoding` (deterministic JSON, ms-exact ISO-8601 UTC dates, schema check + `Migrations`), `DocumentPackage` (`.writing` directory wrapper with `document.json`).
+   - `IO/` `DocumentCoding` (deterministic JSON, ms-exact ISO-8601 UTC dates, schema check + `Migrations`), `DocumentPackage` (`.blockwriter` directory wrapper (legacy `.writing` still opens) with `document.json`).
    - Time always comes from an injected `WallClock` (`SystemClock`, `ManualClock` for tests). Dates are normalised to whole milliseconds so they round-trip exactly.
-2. **Store — `WritingApp/Store/DocumentStore.swift`**: `@Observable` class conforming to SwiftUI's macOS 27 `Document` protocol (replaces the deprecated `ReferenceFileDocument`). Applies model operations, owns **all undo** (text views have `allowsUndo = false`), and registering undo is what marks the document dirty and triggers autosave. Read-only when the file's schema is newer (`newerSchemaVersion`); its writer refuses to save then.
-3. **Views — `WritingApp/`**
+2. **Store — `Blockwriter/Store/DocumentStore.swift`**: `@Observable` class conforming to SwiftUI's macOS 27 `Document` protocol (replaces the deprecated `ReferenceFileDocument`). Applies model operations, owns **all undo** (text views have `allowsUndo = false`), and registering undo is what marks the document dirty and triggers autosave. Read-only when the file's schema is newer (`newerSchemaVersion`); its writer refuses to save then.
+3. **Views — `Blockwriter/`**
    - Editor state in the store: `focusedBlockID` + `isEditing` (Esc = block selected, not editing), `selection` (unobserved), and one-shot `focusRequest`s the canvas applies (async, after the SwiftUI update). The canvas reports real focus changes back via `focusDidChange`, which also applies the empty-block rule.
    - Structural actions go through `perform(_:)`: snapshot of the whole `WritingDocument` + focus → one undo step. Typing undo restores a single version's text.
    - `Canvas/` AppKit: `CanvasScrollView` → `CanvasDocumentView` (flipped, manual vertical layout in a centred ~66-char column) → one `BlockView` per block → `BlockTextView` (TextKit 2 `NSTextView`). `MarkdownStyler` restyles a block's storage in `willProcessEditing`; markers are hidden (tiny clear font) unless `TextStyle.showsMarkers`. `HiddenMarkers` (core) holds the cursor/edit rules; `BlockView` applies them in `willChangeSelection…`, `shouldChangeTextIn` and `doCommandBy` (delete). Only the edited block is re-measured; others are just repositioned.

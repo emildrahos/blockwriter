@@ -17,7 +17,7 @@ struct WritingCommands: Commands {
             Button("Import…") {
                 FileTransfer.importText { document in
                     PendingImport.set(document)
-                    newDocument(contentType: .writingDocument)
+                    newDocument(contentType: .blockwriterDocument)
                 }
             }
             Menu("Export") {

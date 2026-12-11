@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @Suite("Canvas: rendered-only bold/italic (hidden markers)")
 @MainActor

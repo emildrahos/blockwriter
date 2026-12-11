@@ -727,5 +727,5 @@ final class DragHandleView: NSView, NSDraggingSource {
 }
 
 extension NSPasteboard.PasteboardType {
-    static let writingBlock = NSPasteboard.PasteboardType("com.placeholder.writingapp.block")
+    static let writingBlock = NSPasteboard.PasteboardType("com.emildrahos.blockwriter.block")
 }

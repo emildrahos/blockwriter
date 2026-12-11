@@ -6,7 +6,9 @@ import UniformTypeIdentifiers
 import WritingCore
 
 extension UTType {
-    nonisolated static let writingDocument = UTType(exportedAs: "com.placeholder.writingapp.document", conformingTo: .package)
+    nonisolated static let blockwriterDocument = UTType(exportedAs: "com.emildrahos.blockwriter.document", conformingTo: .package)
+    /// Documents saved before the app was named Blockwriter (`.writing`); read and saved in place.
+    nonisolated static let legacyWritingDocument = UTType(importedAs: "com.placeholder.writingapp.document", conformingTo: .package)
 }
 
 /// Where the editor focus is (or should go).
@@ -38,7 +40,7 @@ struct FocusRequest: Equatable {
 /// state to the views.
 @Observable
 final class DocumentStore: Document {
-    nonisolated static let readableContentTypes: [UTType] = [.writingDocument]
+    nonisolated static let readableContentTypes: [UTType] = [.blockwriterDocument, .legacyWritingDocument]
 
     private(set) var document: WritingDocument
     /// Set when the file was written by a newer app; the document is then read-only.

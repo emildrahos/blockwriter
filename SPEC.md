@@ -1,6 +1,6 @@
 # Writing App — Product & Design Specification
 
-> Working title: **WritingApp** (generic placeholder; rename later). Document extension placeholder: `.writing`.
+> Name: **Blockwriter** (was the placeholder WritingApp). Document extension: `.blockwriter`.
 > Platform: native macOS, SwiftUI, latest macOS only. Personal use, distributed outside the App Store.
 > Status: v1 spec, ready for implementation.
 
@@ -568,3 +568,4 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Editor bar** (user request, replaces the block/version/view buttons in the window toolbar): a slim, borderless bar at the top of the editing area holds New Block, Split, Merge, Trash · Versions menu · Focus Mode, Read Mode, Inspector. It spans only the editing area, so it never straddles the side panels. The window toolbar keeps only the sidebar toggle. In focus mode the bar fades to 30 % until the pointer is over it.
 - **Apple Notes–style window** (user request; replaces the custom sidebar · canvas · inspector layout and the in-canvas editor bar): a native `NavigationSplitView` (sidebar · editing area) with a native `.inspector` column. Each column owns its part of the toolbar: the sidebar toggle sits over the sidebar; over the editing area the actions are grouped in capsules (New Block, Split, Merge, Trash · Versions · Focus Mode, Read Mode, Inspector). The sidebar and inspector use the native macOS materials instead of the `paperSunken` colour; the editing area keeps `paper`. The footer spans only the editing area. Focus mode hides both columns (they still peek from the window edges, drawn on `paperSunken`).
 - **Inspector versions collapsed** (user request): the Block section shows the current version's full card; the other versions sit in a "N other versions" disclosure (closed by default, remembered app-wide), one line each (number, words, "from vN", reference tag). Clicking a line makes that version current.
+- **Name: Blockwriter** (user decision). Bundle ID `com.emildrahos.blockwriter`, document type `com.emildrahos.blockwriter.document`, extension `.blockwriter` (replaces the placeholders `com.placeholder.writingapp` / `.writing`). Documents saved with the old `.writing` extension still open (imported legacy type) and are saved in place in the same format. The model package keeps its internal name `WritingCore`. The new bundle ID means a new sandbox container, so app preferences (typeface, size, typewriter, markers) start from defaults once.

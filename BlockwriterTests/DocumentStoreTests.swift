@@ -1,7 +1,8 @@
+import UniformTypeIdentifiers
 import Foundation
 import Testing
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @Suite("Document store")
 @MainActor
@@ -29,7 +30,7 @@ struct DocumentStoreTests {
     @Test func snapshotRoundTripsThroughPackage() async throws {
         let store = DocumentStore(clock: ManualClock())
         store.userEditedText("Ahoj **světe**", blockID: store.document.blocks[0].id)
-        let snapshot = try await store.snapshot(contentType: .writingDocument)
+        let snapshot = try await store.snapshot(contentType: .blockwriterDocument)
         let wrapper = try DocumentPackage.makeFileWrapper(snapshot.document)
         let reread = try DocumentPackage.read(wrapper)
         #expect(reread.document == store.document)
@@ -44,4 +45,24 @@ struct DocumentStoreTests {
         store.userEditedText("changed", blockID: doc.blocks[0].id)
         #expect(store.document.blocks[0].currentVersion.text == "frozen")
     }
+}
+
+@Suite("Document types after the rename")
+@MainActor
+struct DocumentTypeTests {
+    @Test func newAndLegacyExtensionsAreDeclaredAndReadable() throws {
+        // The bundle's own declarations (what Launch Services registers when the app is launched).
+        let info = try #require(Bundle.main.infoDictionary)
+        func extensions(_ key: String, _ id: String) -> [String] {
+            let decls = info[key] as? [[String: Any]] ?? []
+            let decl = decls.first { $0["UTTypeIdentifier"] as? String == id }
+            let tags = decl?["UTTypeTagSpecification"] as? [String: Any]
+            return tags?["public.filename-extension"] as? [String] ?? []
+        }
+        #expect(extensions("UTExportedTypeDeclarations", UTType.blockwriterDocument.identifier) == ["blockwriter"])
+        #expect(extensions("UTImportedTypeDeclarations", UTType.legacyWritingDocument.identifier) == ["writing"])
+        #expect(DocumentStore.readableContentTypes == [.blockwriterDocument, .legacyWritingDocument])
+        #expect(Bundle.main.bundleIdentifier == "com.emildrahos.blockwriter")
+    }
+
 }

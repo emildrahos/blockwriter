@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import WritingCore
-@testable import WritingApp
+@testable import Blockwriter
 
 @Suite("Store: structural actions & undo")
 @MainActor
@@ -174,7 +174,7 @@ struct StructuralUndoTests {
     @Test func savedSnapshotLeavesOutPristineBlocks() async throws {
         let (store, undo) = try await TestSupport.store(["A"])
         TestSupport.step(undo) { store.insertBlock(at: 1) }
-        let snapshot = try await store.snapshot(contentType: .writingDocument)
+        let snapshot = try await store.snapshot(contentType: .blockwriterDocument)
         #expect(snapshot.document.blocks.count == 1)
     }
 }
