@@ -59,8 +59,7 @@ struct DocumentWindow: View {
             }
             ZStack {
                 // The canvas stays alive under read mode, so leaving it is instant and keeps focus.
-                // Text scrolls up under the toolbar; AppKit insets the content and draws the
-                // system's soft (glass) scroll edge there.
+                // Text scrolls up under the toolbar (AppKit insets the content), behind `ScrollEdgeGlass`.
                 CanvasRepresentable(store: store, style: preferences.textStyle)
                     .ignoresSafeArea(.container, edges: .top)
                     .opacity(store.isReadMode ? 0 : 1)
@@ -69,6 +68,14 @@ struct DocumentWindow: View {
                     ReadModeRepresentable(store: store, style: preferences.textStyle)
                         .ignoresSafeArea(.container, edges: .top)
                 }
+            }
+            // Frosted paper over the text that scrolls under the toolbar (SPEC §11).
+            .overlay {
+                GeometryReader { proxy in
+                    ScrollEdgeGlass(toolbarHeight: proxy.safeAreaInsets.top)
+                        .ignoresSafeArea(.container, edges: .top)
+                }
+                .allowsHitTesting(false)
             }
             .overlay(alignment: .top) {
                 if store.isFindVisible && !store.isReadMode {
@@ -222,6 +229,31 @@ private struct ReadOnlyBanner: View {
             .padding(.vertical, 8)
             .background(Color.paperSunken)
             .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+    }
+}
+
+/// Frosted glass tinted with the paper colour: covers the toolbar strip, then fades out
+/// over `fade` points below it. The system material blurs the text scrolling beneath.
+struct ScrollEdgeGlass: View {
+    let toolbarHeight: CGFloat
+    static let fade: CGFloat = 22
+
+    var body: some View {
+        let total = toolbarHeight + Self.fade
+        VStack(spacing: 0) {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Color.paper.opacity(0.55)
+            }
+            .frame(height: total)
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0),
+                                       .init(color: .black, location: toolbarHeight / max(total, 1)),
+                                       .init(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
 
