@@ -49,6 +49,7 @@ struct DocumentWindow: View {
         }
         .frame(minWidth: 620, minHeight: 420)
         .toolbar { toolbarContent }
+        .background { FullScreenToolbarHider() }
         .focusedSceneValue(\.documentStore, store)
         .onAppear { store.undoManager = undoManager }
         .onChange(of: undoManager) { _, new in store.undoManager = new }
@@ -273,4 +274,41 @@ struct PanelMaterial: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// In full screen the toolbar lives in a separate strip that content can't draw behind, so
+/// the panels would stop below it. Instead it hides with the menu bar and the panels and page
+/// use the whole screen; pointing at the top edge brings both back (SPEC §11).
+struct FullScreenToolbarHider: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    final class Probe: NSView {
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // Leaving the window (nil) removes the observers.
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else { return }
+            let center = NotificationCenter.default
+            observers.append(center.addObserver(forName: NSWindow.didEnterFullScreenNotification,
+                                                object: window, queue: .main) { _ in
+                MainActor.assumeIsolated { Self.apply(fullScreen: true) }
+            })
+            observers.append(center.addObserver(forName: NSWindow.didBecomeKeyNotification,
+                                                object: window, queue: .main) { [weak window] _ in
+                MainActor.assumeIsolated {
+                    Self.apply(fullScreen: window?.styleMask.contains(.fullScreen) == true)
+                }
+            })
+            if window.styleMask.contains(.fullScreen) { Self.apply(fullScreen: true) }
+        }
+
+        static func apply(fullScreen: Bool) {
+            guard fullScreen else { return }   // leaving full screen resets the options itself
+            NSApp.presentationOptions = [.fullScreen, .autoHideMenuBar, .autoHideToolbar]
+        }
+    }
 }
