@@ -255,6 +255,8 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         case (36, true), (76, true): store.enterEditing()             // Return / Enter
         case (126, true): store.focusAdjacentBlock(-1, editing: false) // ↑
         case (125, true): store.focusAdjacentBlock(1, editing: false)  // ↓
+        case (123, true): store.switchFocusedVersion(by: -1)           // ←: previous version
+        case (124, true): store.switchFocusedVersion(by: 1)            // →: next version
         case (53, true): break                                          // Esc: already out of editing
         default: super.keyDown(with: event)
         }

@@ -466,7 +466,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Duplicate as new version is ⇧⌥⌘N**, not ⌥⌘D: ⌥⌘D is the system-wide "Hide/Show Dock" and never reaches the app.
 - **⇧⌥⌘V (Paste as Blocks)** takes over the standard Edit ▸ "Paste and Match Style" shortcut. That item is removed, because paste is always plain text anyway.
 - **⇧⌘P (Park)**: the default File ▸ Page Setup… (⇧⌘P) and Print… (⌘P) items are removed. v1 has no printing.
-- **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing, and **↑ / ↓** move the block selection without entering editing.
+- **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing, **↑ / ↓** move the block selection without entering editing, and **← / →** switch to the previous / next version of the selected block (user request).
 - **New Block Below** is in the Block menu without a shortcut (⌘Return at the end of a block does the same).
 
 ### Blocks, split & merge
