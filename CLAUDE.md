@@ -15,6 +15,8 @@ make release   # Release build → build/Blockwriter-<version>-<build>.zip (Appl
 make clean
 ```
 
+App icon: `Blockwriter/Resources/AppIcon.icon` (Icon Composer; edit there or its SVGs in `Assets/`), compiled by actool via `ASSETCATALOG_COMPILER_APPICON_NAME`.
+
 Versioning: `MARKETING_VERSION` in project.yml (by hand); build number = commit count and the commit hash are passed by the Makefile (`AppVersion`, shown in About Blockwriter). Builds from Xcode itself show build 0 / commit "local".
 
 Render the canvas offscreen for a visual check (no screen access needed):

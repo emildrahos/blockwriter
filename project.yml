@@ -32,6 +32,11 @@ targets:
     platform: macOS
     sources:
       - path: Blockwriter
+        excludes: [Resources/AppIcon.icon]
+      # Icon Composer icon: added whole (a folder), compiled by actool.
+      - path: Blockwriter/Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
     dependencies:
       - package: WritingCore
     settings:
@@ -44,7 +49,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Blockwriter/Resources/Info.plist
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Blockwriter/Resources/Info.plist
       properties:
