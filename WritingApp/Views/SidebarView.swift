@@ -5,6 +5,7 @@ import WritingCore
 /// The outline (SPEC §4): one row per active block, then Parked and Trash.
 struct SidebarView: View {
     let store: DocumentStore
+    @State private var showsBlocks = true
     @State private var showsParked = true
     @State private var showsTrash = false
     @State private var hoveredID: UUID?
@@ -12,58 +13,84 @@ struct SidebarView: View {
     var body: some View {
         List {
             Section {
-                ForEach(store.document.blocks) { block in
-                    blockRow(block, parked: false)
+                if showsBlocks {
+                    ForEach(store.document.blocks) { block in
+                        blockRow(block, parked: false)
+                    }
+                    .dropDestination(for: String.self) { items, index in drop(items, into: .active, at: index) }
                 }
-                .dropDestination(for: String.self) { items, index in drop(items, into: .active, at: index) }
+            } header: {
+                SectionHeader(title: "Blocks", count: store.document.blocks.count, isExpanded: $showsBlocks)
+                    .dropDestination(for: String.self) { items, _ in
+                        drop(items, into: .active, at: store.document.blocks.count)
+                        return true
+                    }
             }
 
-            Section(isExpanded: $showsParked) {
-                ForEach(store.document.parked) { block in
-                    blockRow(block, parked: true)
+            Section {
+                if showsParked {
+                    ForEach(store.document.parked) { block in
+                        blockRow(block, parked: true)
+                    }
+                    .dropDestination(for: String.self) { items, index in drop(items, into: .parked, at: index) }
+                    if store.document.parked.isEmpty {
+                        Text("Drag blocks here to park them")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.inkFaint)
+                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                            .padding(.leading, 14)
+                            .contentShape(Rectangle())
+                            .dropDestination(for: String.self) { items, _ in
+                                drop(items, into: .parked, at: 0)
+                                return true
+                            }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                 }
-                .dropDestination(for: String.self) { items, index in drop(items, into: .parked, at: index) }
-                if store.document.parked.isEmpty {
-                    Text("Drag blocks here to park them")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.inkFaint)
-                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                        .padding(.leading, 14)
-                        .contentShape(Rectangle())
-                        .dropDestination(for: String.self) { items, _ in
-                            drop(items, into: .parked, at: 0)
-                            return true
+            } header: {
+                SectionHeader(title: "Parked", count: store.document.parked.count, isExpanded: $showsParked)
+                    .dropDestination(for: String.self) { items, _ in
+                        drop(items, into: .parked, at: store.document.parked.count)
+                        return true
+                    }
+            }
+
+            Section {
+                if showsTrash {
+                    ForEach(store.document.trash, id: \.block.id) { item in
+                        TrashRow(row: OutlineRowModel(item.block), isHovered: hoveredID == item.block.id) {
+                            store.restoreFromTrash(item.block.id)
+                        }
+                        .onHover { inside in hover(item.block.id, inside) }
+                        .contextMenu {
+                            Button("Restore") { store.restoreFromTrash(item.block.id) }
+                                .disabled(store.isReadOnly)
                         }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                    }
+                    if store.document.trash.isEmpty {
+                        Text("Nothing in the Trash")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.inkFaint)
+                            .padding(.leading, 14)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                 }
             } header: {
-                SectionHeader(title: "Parked", count: store.document.parked.count)
-            }
-
-            Section(isExpanded: $showsTrash) {
-                ForEach(store.document.trash, id: \.block.id) { item in
-                    TrashRow(row: OutlineRowModel(item.block), isHovered: hoveredID == item.block.id) {
-                        store.restoreFromTrash(item.block.id)
-                    }
-                    .onHover { inside in hover(item.block.id, inside) }
-                    .contextMenu {
-                        Button("Restore") { store.restoreFromTrash(item.block.id) }
-                            .disabled(store.isReadOnly)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-            } header: {
-                HStack {
-                    SectionHeader(title: "Trash", count: store.document.trash.count)
-                    Spacer()
+                SectionHeader(title: "Trash", count: store.document.trash.count, isExpanded: $showsTrash) {
                     if !store.document.trash.isEmpty && !store.isReadOnly {
-                        Button("Empty…") { TrashUI.confirmEmpty(store) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.inkSecondary)
-                            .help("Permanently delete everything in the Trash")
+                        Button {
+                            TrashUI.confirmEmpty(store)
+                        } label: {
+                            Label("Empty", systemImage: "trash")
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .help("Permanently delete everything in the Trash…")
                     }
                 }
             }
@@ -154,14 +181,47 @@ private struct OutlineRow: View, Equatable {
     }
 }
 
-private struct SectionHeader: View {
+/// A section title that opens and closes its section, with the item count and an
+/// optional trailing accessory.
+private struct SectionHeader<Accessory: View>: View {
     let title: String
     let count: Int
+    @Binding var isExpanded: Bool
+    @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
-        Text(count > 0 ? "\(title) (\(count))" : title)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Color.inkSecondary)
+        HStack(spacing: 6) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) { isExpanded.toggle() }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 10)
+                    Text(title)
+                    if count > 0 {
+                        Text("\(count)")
+                            .foregroundStyle(Color.inkFaint)
+                            .monospacedDigit()
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(isExpanded ? "Collapse \(title)" : "Expand \(title)")
+            accessory()
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(Color.inkSecondary)
+        .padding(.vertical, 2)
+    }
+}
+
+extension SectionHeader where Accessory == EmptyView {
+    init(title: String, count: Int, isExpanded: Binding<Bool>) {
+        self.init(title: title, count: count, isExpanded: isExpanded) { EmptyView() }
     }
 }
 
