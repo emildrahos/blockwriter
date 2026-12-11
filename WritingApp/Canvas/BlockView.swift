@@ -502,6 +502,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     // MARK: NSTextViewDelegate
 
     func textDidChange(_ notification: Notification) {
+        pendingCaret = nil
         lastText = textView.string
         invalidateHeight()
         delegate?.blockTextDidChange(self)
@@ -518,9 +519,18 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     // MARK: Hidden markers (SPEC §11): the cursor skips them, edits keep them paired.
 
     private var isRewritingEdit = false
+    /// Where the caret belongs after the edit in progress. The styler restyles the whole
+    /// block while an edit is processed, which makes NSTextView put the caret at the end
+    /// of the block after replacing a selection; this keeps it after the inserted text.
+    private var pendingCaret: Int?
 
     func textView(_ textView: NSTextView, willChangeSelectionFromCharacterRange old: NSRange,
                   toCharacterRange new: NSRange) -> NSRange {
+        // During an edit the caret goes where the edit says (see `pendingCaret`).
+        if let caret = pendingCaret, new.length == 0, textView === self.textView {
+            pendingCaret = nil
+            return NSRange(location: min(caret, (textView.string as NSString).length), length: 0)
+        }
         guard !style.showsMarkers, textView === self.textView, !isRewritingEdit else { return new }
         let markers = HiddenMarkers(text: textView.string)
         guard !markers.isEmpty else { return new }
@@ -533,9 +543,12 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     }
 
     func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
-        guard !style.showsMarkers, !isRewritingEdit, let replacement = replacementString,
+        guard !isRewritingEdit, let replacement = replacementString else { return true }
+        pendingCaret = range.location + (replacement as NSString).length
+        guard !style.showsMarkers,
               let edit = HiddenMarkers(text: textView.string).balancedEdit(replacing: range, with: replacement),
               let storage = textView.textStorage else { return true }
+        pendingCaret = edit.caret
         isRewritingEdit = true
         defer { isRewritingEdit = false }
         guard textView.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return false }

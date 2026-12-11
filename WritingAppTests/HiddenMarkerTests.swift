@@ -75,4 +75,24 @@ struct HiddenMarkerTests {
         let font = try #require(view.textView.textStorage?.attribute(.font, at: 6, effectiveRange: nil) as? NSFont)
         #expect(font.pointSize == 15)
     }
+
+    @Test func typingOverADoubleClickedBoldWordKeepsTheCaretThere() async throws {
+        let (store, view, _) = try await editing("a **bold** word here")
+        let tv = view.textView
+        let word = tv.selectionRange(forProposedRange: NSRange(location: 5, length: 0), granularity: .selectByWord)
+        tv.setSelectedRange(word)
+        tv.insertText("x", replacementRange: tv.selectedRange())
+        #expect(tv.string == "a **x** word here" && store.texts == ["a **x** word here"])
+        #expect(tv.selectedRange() == NSRange(location: 5, length: 0))
+        tv.insertText("y", replacementRange: tv.selectedRange())
+        #expect(tv.string == "a **xy** word here")
+    }
+
+    @Test func typingOverAPlainSelectionKeepsTheCaretThere() async throws {
+        let (_, view, _) = try await editing("one two three")
+        let tv = view.textView
+        tv.setSelectedRange(NSRange(location: 4, length: 3))
+        tv.insertText("x", replacementRange: tv.selectedRange())
+        #expect(tv.string == "one x three" && tv.selectedRange() == NSRange(location: 5, length: 0))
+    }
 }
