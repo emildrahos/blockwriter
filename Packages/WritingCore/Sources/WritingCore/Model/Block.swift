@@ -15,6 +15,9 @@ public struct Block: Codable, Sendable, Equatable, Identifiable {
     public var label: BlockLabel?
     public var createdAt: Date
     public var origin: BlockOrigin?
+    /// Where a parked block came from, so unparking can put it back (SPEC §11).
+    /// `nil` when not parked. Optional and omitted when nil: older files read fine.
+    public var parkedFrom: ParkedOrigin?
 
     public init(
         id: UUID = UUID(),
@@ -155,5 +158,18 @@ public enum BlockOrigin: Codable, Sendable, Equatable {
         case .imported:
             try c.encode(Kind.imported, forKey: .kind)
         }
+    }
+}
+
+/// The position a block had in the active list when it was parked.
+public struct ParkedOrigin: Codable, Sendable, Equatable {
+    /// Index in the active list at parking time.
+    public var index: Int
+    /// The active block directly above it then (`nil` = it was first).
+    public var afterBlockID: UUID?
+
+    public init(index: Int, afterBlockID: UUID?) {
+        self.index = index
+        self.afterBlockID = afterBlockID
     }
 }

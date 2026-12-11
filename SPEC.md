@@ -201,7 +201,7 @@ A small, low-contrast control at the block's right margin (see §11) shows `‹ 
 
 - **Park / unpark** (⇧⌘P, block menu, or drag to/from the Parked section).
 - Parked blocks keep all their versions, notes and labels. They are excluded from the final copy, statistics counts, read mode and export.
-- Unparking returns the block to the end of the active blocks, or to the drop position when dragged.
+- Unparking returns the block to its original position among the active blocks (see §11), or to the drop position when dragged.
 
 ### 5.7 Trash
 
@@ -552,3 +552,4 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Empty Trash** (Block menu and the Trash header's "Empty…") asks for confirmation and also clears the undo history, so nothing can bring the blocks back.
 - **Margin marks:** on the block's first line, left of the block: `[note glyph] [label dot]`. Both give way to the drag handle on hover.
 - **Notes** are edited in the inspector (plain text, no spell check); a burst of note typing is one undo step. Labels are set in the inspector or Block ▸ Label (no shortcut). Neither changes edit dates.
+- **Unpark returns a block to its original position** (user request, replaces "end of the active blocks"): parking records `parkedFrom` (former index and the active block that was directly above). Unpark (⇧⌘P / menu) puts it back after that block if it is still active, else at the former index (clamped). Dragging still drops at the drop position. `parkedFrom` is an optional field on `Block`, omitted when nil, so no schema change.

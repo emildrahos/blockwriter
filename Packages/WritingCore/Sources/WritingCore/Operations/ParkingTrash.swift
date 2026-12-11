@@ -12,10 +12,23 @@ extension WritingDocument {
         moveBlock(blockID: blockID, to: .parked, at: index ?? parked.count, clock: clock)
     }
 
-    /// Returns a parked block to the active list (at `index`, default end).
+    /// Returns a parked block to the active list: at `index` if given (a drop), else to
+    /// its original position (SPEC §11): after the block that was above it when parked if
+    /// that block is still active, else its former index (clamped), else the end.
     @discardableResult
     public mutating func unpark(blockID: UUID, at index: Int? = nil, clock: any WallClock) -> Bool {
-        moveBlock(blockID: blockID, to: .active, at: index ?? blocks.count, clock: clock)
+        guard let block = block(id: blockID) else { return false }
+        return moveBlock(blockID: blockID, to: .active, at: index ?? originalIndex(of: block), clock: clock)
+    }
+
+    private func originalIndex(of block: Block) -> Int {
+        guard let origin = block.parkedFrom else { return blocks.count }
+        if let after = origin.afterBlockID {
+            if let i = blocks.firstIndex(where: { $0.id == after }) { return i + 1 }
+        } else if !blocks.isEmpty, origin.index == 0 {
+            return 0
+        }
+        return min(max(origin.index, 0), blocks.count)
     }
 
     /// Moves a block to `list` so it lands before the block now at `index` there
@@ -25,7 +38,14 @@ extension WritingDocument {
         guard let loc = location(of: blockID) else { return false }
         if loc.list == target { return moveBlock(blockID: blockID, toOffset: index, clock: clock) }
         let now = clock.now()
-        let block = modifyList(loc.list) { $0.remove(at: loc.index) }
+        var block = modifyList(loc.list) { $0.remove(at: loc.index) }
+        if target == .parked {
+            block.parkedFrom = ParkedOrigin(index: loc.index, afterBlockID: loc.index > 0 ? blocks[loc.index - 1].id : nil)
+        } else {
+            block.parkedFrom = nil
+        }
+        // The lone placeholder left after parking everything gives way to an unparked block.
+        if target == .active, blocks.count == 1, blocks[0].isPristineEmpty { blocks.removeAll() }
         modifyList(target) { list in list.insert(block, at: min(max(index, 0), list.count)) }
         if blocks.isEmpty { blocks.append(Block.empty(at: now)) }
         markEdited(at: now)

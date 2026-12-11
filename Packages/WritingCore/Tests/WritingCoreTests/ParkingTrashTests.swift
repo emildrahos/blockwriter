@@ -21,11 +21,13 @@ struct ParkingTests {
         let parked = doc.park(blockID: b, clock: clock)
         #expect(parked)
         #expect(doc.texts == ["A", "C"])
-        #expect(doc.parked == [before])                        // versions, note, label, timestamps intact
+        var expected = before
+        expected.parkedFrom = ParkedOrigin(index: 1, afterBlockID: doc.blocks[0].id)
+        #expect(doc.parked == [expected])                      // versions, note, label, timestamps intact
         #expect(doc.lastEditedAt == clock.now())
     }
 
-    @Test func unparkReturnsToEndOrDropPosition() {
+    @Test func unparkWithoutOriginGoesToEndOrDropPosition() {
         var doc = makeDocument(["A", "B"], clock: clock)
         doc.parked = [Block.withText("P1", at: clock.now(), origin: nil), Block.withText("P2", at: clock.now(), origin: nil)]
         _ = doc.unpark(blockID: doc.parked[0].id, clock: clock)
@@ -33,6 +35,61 @@ struct ParkingTests {
         _ = doc.unpark(blockID: doc.parked[0].id, at: 1, clock: clock)
         #expect(doc.texts == ["A", "P2", "B", "P1"])
         #expect(doc.parked.isEmpty)
+    }
+
+    @Test func unparkReturnsToOriginalPosition() {
+        var doc = makeDocument(["A", "B", "C", "D"], clock: clock)
+        let c = doc.blocks[2].id
+        _ = doc.park(blockID: c, clock: clock)
+        #expect(doc.parked[0].parkedFrom == ParkedOrigin(index: 2, afterBlockID: doc.blocks[1].id))
+        _ = doc.unpark(blockID: c, clock: clock)
+        #expect(doc.texts == ["A", "B", "C", "D"])
+        #expect(doc.blocks[2].parkedFrom == nil)
+    }
+
+    @Test func unparkFollowsTheBlockAboveWhenItMoved() {
+        var doc = makeDocument(["A", "B", "C", "D"], clock: clock)
+        let c = doc.blocks[2].id
+        _ = doc.park(blockID: c, clock: clock)                      // A B D, C was after B
+        _ = doc.moveBlock(blockID: doc.blocks[1].id, by: 1, clock: clock)   // A D B
+        _ = doc.unpark(blockID: c, clock: clock)
+        #expect(doc.texts == ["A", "D", "B", "C"])
+    }
+
+    @Test func unparkFallsBackToFormerIndexWhenTheBlockAboveIsGone() {
+        var doc = makeDocument(["A", "B", "C", "D"], clock: clock)
+        let c = doc.blocks[2].id
+        _ = doc.park(blockID: c, clock: clock)
+        _ = doc.moveToTrash(blockID: doc.blocks[1].id, clock: clock)    // B gone: A D
+        _ = doc.unpark(blockID: c, clock: clock)
+        #expect(doc.texts == ["A", "D", "C"])                           // former index 2
+    }
+
+    @Test func unparkFirstBlockReturnsToTop() {
+        var doc = makeDocument(["A", "B"], clock: clock)
+        let a = doc.blocks[0].id
+        _ = doc.park(blockID: a, clock: clock)
+        _ = doc.unpark(blockID: a, clock: clock)
+        #expect(doc.texts == ["A", "B"])
+    }
+
+    @Test func unparkingIntoAnEmptyDocumentReplacesThePlaceholder() {
+        var doc = makeDocument(["Only"], clock: clock)
+        let id = doc.blocks[0].id
+        _ = doc.park(blockID: id, clock: clock)
+        _ = doc.unpark(blockID: id, clock: clock)
+        #expect(doc.texts == ["Only"])
+    }
+
+    @Test func parkedOriginRoundTripsAndOldFilesDecode() throws {
+        var doc = makeDocument(["A", "B"], clock: clock)
+        _ = doc.park(blockID: doc.blocks[1].id, clock: clock)
+        let data = try DocumentCoding.encode(doc)
+        let decoded = try DocumentCoding.decode(data).document
+        #expect(decoded == doc)
+        let json = String(decoding: data, as: UTF8.self)
+        #expect(json.contains("\"parkedFrom\""))
+        #expect(json.components(separatedBy: "parkedFrom").count == 2)   // only on the parked block
     }
 
     @Test func dragBetweenListsAndWithinShelf() {
@@ -65,7 +122,7 @@ struct ParkingTests {
         clock.advance(by: 100)
         _ = doc.park(blockID: doc.blocks[0].id, clock: clock)
         _ = doc.unpark(blockID: doc.parked[0].id, clock: clock)
-        #expect(doc.blocks[1].versions == versions)
+        #expect(doc.blocks[0].versions == versions)            // back at its original position
     }
 }
 
