@@ -14,6 +14,33 @@ final class BlockTextView: NSTextView {
         super.mouseDown(with: event)
     }
 
+    /// Arrow instead of the I-beam while a click would only select the block.
+    var usesArrowCursor = false {
+        didSet {
+            guard usesArrowCursor != oldValue else { return }
+            window?.invalidateCursorRects(for: self)
+            if usesArrowCursor, isMouseInside { NSCursor.arrow.set() }
+        }
+    }
+
+    private var isMouseInside: Bool {
+        guard let window else { return false }
+        return visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    override func resetCursorRects() {
+        if usesArrowCursor { addCursorRect(visibleRect, cursor: .arrow) } else { super.resetCursorRects() }
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if usesArrowCursor { NSCursor.arrow.set() } else { super.cursorUpdate(with: event) }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        if usesArrowCursor { NSCursor.arrow.set() }
+    }
+
     static func make() -> BlockTextView {
         let view = BlockTextView(usingTextLayoutManager: true)
         view.configure()

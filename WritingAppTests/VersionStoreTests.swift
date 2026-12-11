@@ -167,12 +167,14 @@ struct VersionCanvasTests {
         let click = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
                                                     timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                                     eventNumber: 0, clickCount: 1, pressure: 1))
+        #expect(view.textView.usesArrowCursor)                 // arrow, not I-beam, before selecting
         // First click on the text of an unfocused block: selected, no cursor.
         view.textView.mouseDown(with: click)
         #expect(store.focusedBlockID == view.blockID && !store.isEditing)
         #expect(window.firstResponder === scroll.canvas)
         TestSupport.sync(scroll, store)
         #expect(view.focusState == .selected)
+        #expect(!view.textView.usesArrowCursor)                // now a click places the cursor
         // Second click (in the padding of the now-selected block): editing.
         view.mouseDown(with: click)
         #expect(store.isEditing && window.firstResponder === view.textView)

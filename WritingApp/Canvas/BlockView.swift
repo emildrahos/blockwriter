@@ -122,7 +122,10 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     }
 
     var focusState: BlockFocusState = .none {
-        didSet { if focusState != oldValue { needsDisplay = true; updateControls(); updateDimming() } }
+        didSet {
+            if focusState != oldValue { needsDisplay = true; updateControls(); updateDimming() }
+            textView.usesArrowCursor = focusState == .none
+        }
     }
 
     /// Parked blocks are rendered slightly dimmed (SPEC §4), except while focused.
@@ -155,6 +158,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         textView.isEditable = editable
         textView.typingAttributes = style.baseAttributes
         textView.string = text
+        textView.usesArrowCursor = true
         textView.interceptsClick = { [weak self] in
             guard let self, self.focusState == .none else { return false }
             self.delegate?.blockRequestsSelection(self)
