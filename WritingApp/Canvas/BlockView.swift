@@ -194,13 +194,18 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
-        guard focusState != .none else { return }
         let area = blockArea
-        Theme.activeBlockTint.setFill()
-        NSBezierPath(roundedRect: area, xRadius: 4, yRadius: 4).fill()
-        if focusState == .selected {
-            Theme.accent.withAlphaComponent(0.35).setStroke()
-            let path = NSBezierPath(roundedRect: area.insetBy(dx: 0.5, dy: 0.5), xRadius: 4, yRadius: 4)
+        switch focusState {
+        case .none:
+            Theme.blockFill.setFill()
+            NSBezierPath(roundedRect: area, xRadius: 6, yRadius: 6).fill()
+        case .editing, .selected:
+            Theme.activeBlockFill.setFill()
+            NSBezierPath(roundedRect: area, xRadius: 6, yRadius: 6).fill()
+            // Selected without a cursor (after Esc) gets an accent outline instead of the light one.
+            let stroke = focusState == .editing ? Theme.activeBlockStroke : Theme.accent.withAlphaComponent(0.45)
+            stroke.setStroke()
+            let path = NSBezierPath(roundedRect: area.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
             path.lineWidth = 1
             path.stroke()
         }

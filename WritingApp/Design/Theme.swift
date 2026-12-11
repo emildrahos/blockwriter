@@ -8,6 +8,11 @@ enum Theme {
     static let paperRaised = NSColor(hex: 0xFDFBF6)
     static let paperSunken = NSColor(hex: 0xF3EDE2)
     static let activeBlockTint = NSColor(hex: 0xF5EFE3)
+    /// Background of every block that is not being edited.
+    static let blockFill = NSColor(hex: 0xF3EDE2)
+    /// Background and outline of the block holding the cursor.
+    static let activeBlockFill = NSColor.white
+    static let activeBlockStroke = NSColor(hex: 0xE2D8C7)
     static let ink = NSColor(hex: 0x2A2723)
     static let inkSecondary = NSColor(hex: 0x6F675C)
     static let inkFaint = NSColor(hex: 0xA39A8C)

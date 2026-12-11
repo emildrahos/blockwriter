@@ -130,7 +130,7 @@ Derived values (computed, not stored):
 ```
 
 - **Sidebar (outline):** one row per active block showing the first line of its current version (truncated), the label dot if any, and a quiet version badge ("v3") when the block has more than one version. Below are collapsible **Parked** and **Trash** sections. Rows support drag and drop reordering, including dragging between Active and Parked. Clicking a row scrolls to the block and puts the cursor in it.
-- **Canvas:** blocks stacked vertically in a single centred text column (max line length about 66 characters). Blocks are separated by generous spacing, not heavy boxes. The active block gets a very subtle warm tint (no left rule; see §11). On hover, a drag handle and a small version control fade in at the block's left margin.
+- **Canvas:** blocks stacked vertically in a single centred text column (max line length about 66 characters). Blocks are separated by generous spacing, not heavy boxes. Every block has a subtle warm background; the block holding the cursor is white with a light outline (see §11). On hover, a drag handle and a small version control fade in at the block's left margin.
 - **Parked shelf:** sits below the active blocks on the canvas, behind a quiet divider labelled "Parked". It is collapsible, and parked blocks are rendered slightly dimmed.
 - **Inspector (collapsible, ⌥⌘I):**
   - *Block section:* version list with number, created, first edited, last edited, active time, word count, "based on vN", and a marker for the current version. Clicking a version makes it current. Also the block note editor and the label picker.
@@ -308,7 +308,9 @@ Secondary (inspector only):
 | `paper` | `#FAF6EE` | window/canvas background |
 | `paperRaised` | `#FDFBF6` | popovers, find bar |
 | `paperSunken` | `#F3EDE2` | sidebar, inspector background |
-| `activeBlockTint` | `#F5EFE3` | focused block background |
+| `activeBlockTint` | `#F5EFE3` | focused row in the sidebar |
+| `blockFill` | `#F3EDE2` | background of every block |
+| `activeBlockFill` / `activeBlockStroke` | `#FFFFFF` / `#E2D8C7` | block holding the cursor: background and outline |
 | `ink` | `#2A2723` | body text |
 | `inkSecondary` | `#6F675C` | UI labels, footer |
 | `inkFaint` | `#A39A8C` | Markdown markers, reference text, timestamps |
@@ -506,5 +508,5 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Document API:** the app uses SwiftUI's macOS 27 `Document` protocol (an `@Observable` class with a `FileWrapperDocumentReader`/`Writer`) instead of `ReferenceFileDocument`, which is deprecated in the macOS 27 SDK. This is the "or equivalent" allowed by §8.
 - Dates are stored with millisecond precision (`2027-01-15T08:00:00.123Z`); the model normalises all dates to whole milliseconds.
 - Typing undo is owned by the store (text views have `allowsUndo = false`); structural undo uses document snapshots.
-- **No left rule on the active block** (user request): the active block shows only the warm tint; a selected (not editing) block additionally gets a faint accent outline.
+- **Block backgrounds** (user request, replaces the tint + left rule): every block has a warm background (`blockFill` `#F3EDE2`); the block holding the cursor is white (`activeBlockFill`) with a 1 pt light outline (`activeBlockStroke` `#E2D8C7`) all around; a selected block without a cursor (after Esc) is white with a faint accent outline. No left rule.
 - **Default typeface is Sans (SF Pro, the regular macOS system font)** instead of Serif (user request). Serif and Mono remain selectable.
