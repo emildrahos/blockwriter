@@ -50,6 +50,7 @@ struct DocumentWindow: View {
         .frame(minWidth: 620, minHeight: 420)
         .toolbar { toolbarContent }
         .background { FullScreenToolbarHider() }
+        .background { SaveMonitorView(store: store) }
         .focusedSceneValue(\.documentStore, store)
         .onAppear { store.undoManager = undoManager }
         .onChange(of: undoManager) { _, new in store.undoManager = new }

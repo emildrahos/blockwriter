@@ -42,7 +42,11 @@ struct FocusRequest: Equatable {
 final class DocumentStore: Document {
     nonisolated static let readableContentTypes: [UTType] = [.blockwriterDocument, .legacyWritingDocument]
 
-    private(set) var document: WritingDocument
+    private(set) var document: WritingDocument {
+        didSet { lastChangeAt = Date() }
+    }
+    /// When the document last changed (any edit, structure change, undo); autosave waits for a pause.
+    @ObservationIgnored private(set) var lastChangeAt = Date.distantPast
     /// Set when the file was written by a newer app; the document is then read-only.
     private(set) var newerSchemaVersion: Int?
 
@@ -65,6 +69,8 @@ final class DocumentStore: Document {
     var contentIsUnderToolbar: Bool { isReadMode ? readModeIsUnderToolbar : canvasIsUnderToolbar }
     /// Read mode (SPEC §5.13): the final copy as one seamless, non-editable text.
     private(set) var isReadMode = false
+    /// Shown in the footer; kept up to date by `SaveMonitor`, which also autosaves.
+    var saveStatus: SaveStatus = .unknown
 
     /// Last known selection in the focused block (UTF-16). Updated by the editor on every
     /// selection change, so it is not observed.

@@ -26,7 +26,12 @@ struct FooterView: View {
                     Text(" · ")
                     Text(part)
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: 12)
+                if let save = FooterText.save(store.saveStatus, now: context.date) {
+                    Text(save)
+                        .foregroundStyle(store.saveStatus == .unsaved ? Color.ink : Color.inkSecondary)
+                        .help(FooterText.saveHelp(store.saveStatus))
+                }
             }
             .lineLimit(1)
             .truncationMode(.tail)
@@ -60,6 +65,30 @@ enum FooterText {
 
     static func elapsed(_ s: DocumentStatistics, now: Date) -> String? {
         s.elapsedDays(now: now).map { $0 == 0 ? "first day" : plural($0, "day", "days") }
+    }
+
+    /// Save state, right-aligned: "Saved 12:41", "Unsaved changes", "Saving…".
+    static func save(_ status: SaveStatus, now: Date) -> String? {
+        switch status {
+        case .unknown: nil
+        case .notSavedYet: "Not saved yet · ⌘S"
+        case .unsaved: "Unsaved changes"
+        case .saving: "Saving…"
+        case .readOnly: "Read-only"
+        case .saved(let date):
+            Calendar.current.isDate(date, inSameDayAs: now)
+                ? "Saved \(date.formatted(date: .omitted, time: .shortened))"
+                : "Saved \(date.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"
+        }
+    }
+
+    static func saveHelp(_ status: SaveStatus) -> String {
+        switch status {
+        case .notSavedYet: "This document has no file yet. Choose File ▸ Save… (⌘S) to pick where it goes; after that it saves automatically."
+        case .unsaved, .saving: "Changes are saved automatically a moment after you stop typing."
+        case .readOnly: "Written by a newer version of Blockwriter; it can't be saved here."
+        default: "Changes are saved automatically."
+        }
     }
 
     /// "Started 14 Nov", "26 days", "7 h 40 min writing", "last edit 2 h ago".
