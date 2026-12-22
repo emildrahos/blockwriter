@@ -57,15 +57,16 @@ enum LineSpacing: String, CaseIterable, Identifiable {
 
 /// Width of the block column (Settings ▸ Text).
 enum BlockWidth: String, CaseIterable, Identifiable {
-    case narrow, medium, wide, full
+    case narrow, medium, wide, extraWide, full
     var id: String { rawValue }
-    var displayName: String { rawValue.capitalized }
+    var displayName: String { self == .extraWide ? "Extra Wide" : rawValue.capitalized }
     /// Characters per line; `nil` = as wide as the window allows.
     var characters: Int? {
         switch self {
         case .narrow: 55
         case .medium: 66
         case .wide: 80
+        case .extraWide: 100
         case .full: nil
         }
     }

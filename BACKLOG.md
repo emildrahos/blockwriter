@@ -47,6 +47,7 @@ Nothing yet.
 
 ## Done
 
+- **Block width Extra Wide** (2026-12-22): a step of ~100 characters between Wide and Full.
 - **Fixes from testing 1.0** (2026-12-22), decisions in SPEC §11:
   - A block moved step by step stays in view.
   - Parking keeps your place instead of scrolling to the shelf.

@@ -27,11 +27,13 @@ struct SettingsTests {
     }
 
     @Test func blockWidthChangesTheColumn() {
-        var narrow = base, wide = base, full = base
+        var narrow = base, wide = base, extraWide = base, full = base
         narrow.blockWidth = .narrow
         wide.blockWidth = .wide
+        extraWide.blockWidth = .extraWide
         full.blockWidth = .full
         #expect(narrow.columnWidth < base.columnWidth && base.columnWidth < wide.columnWidth)
+        #expect(wide.columnWidth < extraWide.columnWidth && extraWide.columnWidth < full.columnWidth)
 
         // Full width: the canvas clamps the column to the window.
         let store = DocumentStore(clock: ManualClock())
