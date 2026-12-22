@@ -54,8 +54,14 @@ targets:
       # The Claude Desktop extension (a zip) that starts the helper.
       - name: Pack the Claude extension
         script: |
-          cd "$SRCROOT/ClaudeExtension" && rm -f "$SCRIPT_OUTPUT_FILE_0"
-          /usr/bin/zip -X -q "$SCRIPT_OUTPUT_FILE_0" manifest.json icon.png server/start.sh
+          set -e
+          # Packed elsewhere first: zip's temporary file next to the output is blocked by
+          # Xcode's script sandbox.
+          work=$(mktemp -d)
+          cd "$SRCROOT/ClaudeExtension"
+          /usr/bin/zip -X -q "$work/extension.zip" manifest.json icon.png server/start.sh
+          cat "$work/extension.zip" > "$SCRIPT_OUTPUT_FILE_0"
+          rm -rf "$work"
         inputFiles:
           - $(SRCROOT)/ClaudeExtension/manifest.json
           - $(SRCROOT)/ClaudeExtension/icon.png
