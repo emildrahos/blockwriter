@@ -52,6 +52,27 @@ extension WritingDocument {
         return block.id
     }
 
+    // MARK: - Duplicate (SPEC §11)
+
+    /// Copies a block directly below itself, in the same list: the current text becomes v1
+    /// of the copy (written now, like a split), with the same label, note and reference
+    /// setting. Other versions stay with the original. Adds no writing time or words.
+    /// Returns the copy's id; `nil` when there is no text to copy.
+    @discardableResult
+    public mutating func duplicateBlock(blockID: UUID, clock: any WallClock) -> UUID? {
+        guard let loc = location(of: blockID) else { return nil }
+        let original = list(loc.list)[loc.index]
+        guard !original.currentVersion.text.isEmpty else { return nil }
+        let now = clock.now()
+        var copy = Block.withText(original.currentVersion.text, at: now, origin: nil)
+        copy.label = original.label
+        copy.note = original.note
+        copy.showsReference = original.showsReference
+        modifyList(loc.list) { $0.insert(copy, at: loc.index + 1) }
+        markEdited(at: now)
+        return copy.id
+    }
+
     // MARK: - Split (SPEC §5.5, §11)
 
     /// Splits the block's current version at `offset` (UTF-16, clamped).

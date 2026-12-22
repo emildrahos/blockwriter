@@ -274,6 +274,18 @@ final class DocumentStore: Document {
         requestFocus(FocusTarget(blockID: id, selection: nil))
     }
 
+    var canDuplicateFocusedBlock: Bool { focusedBlock?.currentVersion.text.isEmpty == false }
+
+    /// ⌘D: copies the focused block's current text into a new block below. The focus moves to
+    /// the copy, with the cursor at the same place when editing.
+    func duplicateFocusedBlock() {
+        guard let id = focusedBlockID else { return }
+        let before = currentFocusTarget
+        let clock = clock
+        guard let copy = perform("Duplicate Block", { $0.duplicateBlock(blockID: id, clock: clock) }) else { return }
+        requestFocus(FocusTarget(blockID: copy, selection: before?.selection, editing: isEditing))
+    }
+
     func trashFocusedBlock() {
         guard let id = focusedBlockID else { return }
         trash(blockID: id)

@@ -153,7 +153,7 @@ A small, low-contrast control at the block's right margin (see §11) shows `‹ 
 
 ### 5.1 Blocks
 
-- Create a new block: split at the end of a block (§5.5), or use the "+" affordance between blocks on hover.
+- Create a new block: split at the end of a block (§5.5), use the "+" affordance between blocks on hover, or duplicate a block (⌘D, see §11).
 - Blocks are free-length and may contain multiple paragraphs (Return inserts a newline inside the block).
 - Any block can be focused by mouse or the block navigation shortcuts.
 
@@ -347,6 +347,7 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 | Move block up / down | ⇧⌥⌘↑ / ⇧⌥⌘↓ |
 | Split block at cursor (or new block at end) | ⌘Return |
 | Merge with next block | ⇧⌘J |
+| Duplicate block | ⌘D |
 | New blank version | ⌥⌘N |
 | Duplicate as new version | ⇧⌥⌘N (was ⌥⌘D, see §11) |
 | Previous / next version | ⌥⌘[ / ⌥⌘] |
@@ -457,6 +458,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **⇧⌥⌘V (Paste as Blocks)** takes over the standard Edit ▸ "Paste and Match Style" shortcut. That item is removed, because paste is always plain text anyway.
 - **⇧⌘P (Park)**: the default File ▸ Page Setup… (⇧⌘P) and Print… (⌘P) items are removed. v1 has no printing.
 - **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing, **↑ / ↓** move the block selection without entering editing, and **← / →** switch to the previous / next version of the selected block (user request).
+- **Duplicate Block** (⌘D, Block menu; user request, 2026-12-22) copies the focused block directly below itself, in the same list. The copy starts at v1 with only the current text, plus the label, note and reference setting; the other versions stay with the original. The focus moves to the copy (cursor at the same place when editing). Like split it adds no writing time and no `wordsAdded`, but the copied text counts in the totals. An empty block can't be duplicated.
 - **New Block Below** is in the Block menu without a shortcut (⌘Return at the end of a block does the same).
 
 ### Blocks, split & merge

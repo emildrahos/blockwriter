@@ -137,6 +137,9 @@ struct WritingCommands: Commands {
 
             Button("New Block Below") { store?.insertBlockBelowFocused() }
                 .disabled(!canEdit)
+            Button("Duplicate Block") { store?.duplicateFocusedBlock() }
+                .keyboardShortcut("d", modifiers: .command)
+                .disabled(!canEditFocused || store?.canDuplicateFocusedBlock != true)
             Button("Split Block at Cursor") { store?.splitFocusedBlock() }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!canEditFocused)

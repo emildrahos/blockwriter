@@ -10,9 +10,6 @@ Nothing decided yet.
 
 ## Later
 
-### Blocks
-- **Duplicate block** with ⌘D
-
 ### Chapters
 - **Chapters in the outline:** group blocks into chapters and organise the left sidebar better; the current outline isn't much help.
 - **Focus on one chapter:** a button that shows only the selected chapter.
@@ -47,6 +44,7 @@ Nothing yet.
 
 ## Done
 
+- **Duplicate block** with ⌘D (2026-12-22): the current text as a fresh v1 (SPEC §11, Shortcuts).
 - **Block width Extra Wide** (2026-12-22): a step of ~100 characters between Wide and Full.
 - **Fixes from testing 1.0** (2026-12-22), decisions in SPEC §11:
   - A block moved step by step stays in view.

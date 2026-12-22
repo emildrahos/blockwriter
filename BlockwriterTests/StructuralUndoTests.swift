@@ -24,6 +24,26 @@ struct StructuralUndoTests {
         #expect(store.texts == ["Hello", "world"])
     }
 
+    @Test func duplicateBlockFocusesTheCopyAndUndoes() async throws {
+        let (store, undo) = try await TestSupport.store(["Hello", "B"])
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: true)
+        store.selection = NSRange(location: 2, length: 0)
+        #expect(store.canDuplicateFocusedBlock)
+        TestSupport.step(undo) { store.duplicateFocusedBlock() }
+        #expect(store.texts == ["Hello", "Hello", "B"])
+        #expect(undo.undoActionName == "Duplicate Block")
+        #expect(store.focusRequest?.target == FocusTarget(blockID: store.document.blocks[1].id,
+                                                          selection: NSRange(location: 2, length: 0)))
+        undo.undo()
+        #expect(store.texts == ["Hello", "B"] && store.focusRequest?.target.blockID == id)
+
+        // Selected, not editing: the copy is selected too.
+        store.focusDidChange(to: id, editing: false)
+        TestSupport.step(undo) { store.duplicateFocusedBlock() }
+        #expect(store.focusRequest?.target.editing == false)
+    }
+
     @Test func splitWhenNotEditingSplitsAtEnd() async throws {
         let (store, undo) = try await TestSupport.store(["Hello"])
         store.focusDidChange(to: store.document.blocks[0].id, editing: false)

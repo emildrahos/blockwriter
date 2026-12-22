@@ -13,6 +13,55 @@ extension WritingDocument {
     var texts: [String] { blocks.map(\.currentVersion.text) }
 }
 
+@Suite("Duplicate block")
+struct DuplicateBlockTests {
+    let clock = ManualClock()
+
+    @Test func copiesTheCurrentTextAsAFreshV1Below() throws {
+        var doc = makeDocument(["One", "Two"], clock: clock)
+        let id = doc.blocks[0].id
+        _ = doc.newVersion(blockID: id, creation: .duplicate, clock: clock)
+        _ = doc.setCurrentText("One, **again**\n", blockID: id, clock: clock)
+        _ = doc.setLabel(.sage, blockID: id)
+        _ = doc.setNote("check", blockID: id)
+        let before = doc
+        clock.advance(by: 60)
+        let copyID = doc.duplicateBlock(blockID: id, clock: clock)
+
+        #expect(doc.texts == ["One, **again**\n", "One, **again**\n", "Two"])
+        #expect(doc.blocks[0] == before.blocks[0])                 // the original is untouched
+        let copy = doc.blocks[1]
+        #expect(copy.id == copyID && copy.id != id)
+        #expect(copy.versions.count == 1 && copy.currentVersion.number == 1)
+        #expect(copy.currentVersion.id != before.blocks[0].currentVersionID)
+        #expect(copy.label == .sage && copy.note == "check")
+        #expect(copy.createdAt == clock.now() && copy.currentVersion.firstEditedAt == clock.now())
+        #expect(doc.lastEditedAt == clock.now())
+        #expect(doc.activeWritingSeconds == before.activeWritingSeconds && doc.dailyLog == before.dailyLog)
+    }
+
+    @Test func parkedBlocksAreCopiedOnTheShelf() {
+        var doc = makeDocument(["A", "B"], clock: clock)
+        let id = doc.blocks[0].id
+        _ = doc.park(blockID: id, clock: clock)
+        let copyID = doc.duplicateBlock(blockID: id, clock: clock)
+        #expect(doc.texts == ["B"] && doc.parked.map(\.id) == [id, copyID])
+    }
+
+    @Test func emptyUnknownAndTrashedBlocksAreNotCopied() {
+        var doc = makeDocument(["A"], clock: clock)
+        let emptyID = doc.insertEmptyBlock(at: 1, clock: clock)
+        let trashedID = doc.blocks[0].id
+        _ = doc.moveToTrash(blockID: trashedID, clock: clock)
+        let before = doc
+        for id in [emptyID, trashedID, UUID()] {
+            let copyID = doc.duplicateBlock(blockID: id, clock: clock)
+            #expect(copyID == nil)
+        }
+        #expect(doc == before)
+    }
+}
+
 @Suite("Split")
 struct SplitTests {
     let clock = ManualClock()
