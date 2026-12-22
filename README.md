@@ -44,12 +44,17 @@ You write in **blocks**, one thought each. Move them around until the order feel
 - Works with Claude and other AI apps that support local MCP servers: Blockwriter has one built in
 - You keep or reject every change, and your own text is never overwritten ([more below](#ai-access))
 
-## Requirements
+## Download
 
-- macOS 27 or later on Apple silicon
-- To build: Xcode with the macOS 27 SDK, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+1. Download the zip from the [latest release](https://github.com/emildrahos/blockwriter/releases/latest) and unzip it.
+2. Move Blockwriter to the Applications folder and open it.
+3. The app isn't notarized by Apple, so macOS blocks it the first time. Go to System Settings ▸ Privacy & Security, click *Open Anyway* and confirm. This is needed only once per download.
 
-## Getting started
+It needs macOS 27 or later on a Mac with Apple silicon.
+
+## Building it yourself
+
+You need Xcode with the macOS 27 SDK, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 
 ```sh
 git clone https://github.com/emildrahos/blockwriter.git
@@ -57,7 +62,7 @@ cd blockwriter
 make run
 ```
 
-To install it, run `make release`, unzip `build/Blockwriter-<version>-<build>.zip` and move the app to Applications. The app isn't notarized, so on another Mac the first launch has to be allowed in System Settings ▸ Privacy & Security ▸ Open Anyway.
+`make release` puts a zipped app in `build/`.
 
 ## AI access
 
