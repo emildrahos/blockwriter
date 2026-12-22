@@ -10,13 +10,6 @@ Nothing decided yet.
 
 ## Later
 
-### Fixes & behaviour changes (from testing 1.0, 2026-12-22)
-- **Keep a moved block in view:** when a block is moved step by step through the document, the canvas should follow it. Now it runs off screen.
-- **Parking must not scroll:** parking a block scrolls down to it on the shelf, which interrupts the writing. Stay where you were. (Changes SPEC §11 M5: focus stays on the parked block.)
-- **Parking must not expand a collapsed Parked section:** if it is collapsed, leave it collapsed. (Changes SPEC §11 M5: parking opens the shelf.)
-- **Arrow keys resume where you left off:** after the focus is cleared, ↑ / ↓ should continue from the last focused block and scroll position. Now they jump to the first / last block, which only works in short documents. (Changes SPEC §11 M2.)
-- **Allow blank lines inside a block:** remove "Return on an empty line creates a new block", so a block can contain an empty line. ⌘Return at the end of a block still makes a new one. (Changes SPEC §11, Blocks.)
-
 ### Blocks
 - **Duplicate block** with ⌘D
 
@@ -54,4 +47,10 @@ Nothing yet.
 
 ## Done
 
+- **Fixes from testing 1.0** (2026-12-22), decisions in SPEC §11:
+  - A block moved step by step stays in view.
+  - Parking keeps your place instead of scrolling to the shelf.
+  - Parking leaves a collapsed Parked section collapsed.
+  - ↑ / ↓ resume at the last focused block after the focus was cleared.
+  - Blank lines are allowed inside a block.
 - **Dark mode** (2026-12-11): was "deliberately not planned" for v1, then added with the Warm and Neutral themes (SPEC §11, Settings window ▸ Appearance).

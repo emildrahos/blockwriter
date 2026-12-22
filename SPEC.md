@@ -153,7 +153,7 @@ A small, low-contrast control at the block's right margin (see §11) shows `‹ 
 
 ### 5.1 Blocks
 
-- Create a new block: split at the end of a block (§5.5), use the "+" affordance between blocks on hover, or press Return on an empty trailing line.
+- Create a new block: split at the end of a block (§5.5), or use the "+" affordance between blocks on hover.
 - Blocks are free-length and may contain multiple paragraphs (Return inserts a newline inside the block).
 - Any block can be focused by mouse or the block navigation shortcuts.
 
@@ -460,8 +460,8 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **New Block Below** is in the Block menu without a shortcut (⌘Return at the end of a block does the same).
 
 ### Blocks, split & merge
-- Paragraphs inside a block are separated by a single newline. Return on an empty trailing line removes that empty line and creates a new block below. Pasted text with blank lines stays in the block as is.
-- A **new empty block** (split at end, "+", Return on an empty trailing line) has `firstEditedAt == nil`, so the empty-content rule (§5.9) can remove it. Only a split that carries text sets the new block's timestamps to now.
+- Return always inserts a newline inside the block, so a block can contain blank lines (user request, 2026-12-22; replaces "Return on an empty trailing line creates a new block"). ⌘Return makes a new block. Pasted text with blank lines stays in the block as is. Import and Paste as Blocks still split on blank lines, so such a block comes back as several blocks after an export and re-import.
+- A **new empty block** (split at end, "+") has `firstEditedAt == nil`, so the empty-content rule (§5.9) can remove it. Only a split that carries text sets the new block's timestamps to now.
 - The **last remaining active block** is never removed by the empty-content rule.
 - Split with a selection splits at the selection start. Split at the very start of a block leaves the upper version empty; that counts as an edit, so the version is kept.
 - Merging with an empty side adds no blank-line separator. Merging or trashing a pristine-empty block discards it instead of putting it in the Trash.
@@ -512,7 +512,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Pinning a reference** turns that block's reference on. Choosing "Automatic" clears the pin.
 - **Discarding a pristine version** (on switch-away or save) repairs lineage: versions based on it point to its own `basedOn`; a pin to it is cleared.
 - A block that loses focus drops its text selection (the cursor position is kept), so no grey selection lingers (user request).
-- **Clicking outside every block** (empty canvas or the margins beside a block) removes the focus: no block is edited or selected (user request). Clicking a block's padding edits that block with the cursor at the end. With no focus, ↑ / ↓ select the first / last block.
+- **Clicking outside every block** (empty canvas or the margins beside a block) removes the focus: no block is edited or selected (user request). Clicking a block's padding edits that block with the cursor at the end. With no focus, ↑ / ↓ first select the block that was focused last and scroll to it (user request, 2026-12-22); if it is gone, the block now in its place; if nothing was focused yet, the first / last block.
 - **The reference is shown only while its block is being edited** (cursor in the block; user request). Other blocks, and a block selected with Esc, never show their reference. The per-block and global toggles still apply on top.
 - Reference toggles, pins and "Hide all references" are undo steps (that is also what marks the document for saving); they do not change edit dates.
 - **Toolbar** additionally has a Versions menu (new blank, duplicate, previous, next) and an Inspector toggle. The inspector is hidden by default in each new window.
@@ -535,7 +535,8 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - The Edit menu's pasteboard group is rebuilt (Cut, Copy, Paste, Paste as Blocks ⇧⌥⌘V, Delete, Select All, then Copy Final Copy ⇧⌥⌘C) to drop "Paste and Match Style".
 
 ### Shelf, Trash, notes & labels (M5)
-- **Park / unpark** (⇧⌘P) keeps the focus on the moved block and opens the shelf. Parking the last active block leaves a fresh empty one.
+- **Park / unpark** (⇧⌘P) keeps your place (user request, 2026-12-22): parking moves the focus to the block that took its place (after the last block: the one above) without scrolling to the shelf, and a collapsed shelf stays collapsed, also when dropping a block on it. Unparking keeps the focus on the block. Parking the last active block leaves a fresh empty one.
+- **Moving a block** with ⇧⌥⌘↑ / ⇧⌥⌘↓ or the menu scrolls the canvas along, just enough to keep the block in view; a block taller than the window follows its cursor line, else its top (user request, 2026-12-22).
 - **Canvas shelf:** a quiet "▾ Parked · n" divider below the active blocks; clicking it collapses or expands the shelf (window state, not saved). Parked blocks are drawn at 60 % opacity unless focused. ⌥⌘↑/↓ and ↑/↓ in selection mode continue into the open shelf. The "+" between blocks appears only between active blocks.
 - **Drag & drop:** on the canvas a drop below the divider lands in the shelf; in the sidebar rows are dragged within and between Active and Parked (an empty Parked section shows a drop target).
 - **Restore** (hover button or context menu on a Trash row) focuses the restored block. If the active list holds only the lone empty placeholder (after everything was trashed), the restored block replaces it.

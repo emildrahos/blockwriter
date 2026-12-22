@@ -48,7 +48,7 @@ enum TestSupport {
                     parked: store.document.parked, showsParked: store.showsParkedShelf,
                     focusMode: store.isFocusMode, typewriter: typewriter,
                     findMatches: store.findMatches, findCurrent: store.findCurrent,
-                    findReveal: store.findReveal)
+                    findReveal: store.findReveal, moveReveal: store.moveReveal)
     }
 
 }

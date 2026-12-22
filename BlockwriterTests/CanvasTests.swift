@@ -31,7 +31,7 @@ struct CanvasTests {
         #expect(scroll.canvas.blockViews.map(\.text) == ["Hello world", "Next"])
     }
 
-    @Test func returnOnEmptyTrailingLineSplits() async throws {
+    @Test func returnOnEmptyLineStaysInTheBlock() async throws {
         let (store, _) = try await TestSupport.store(["Line"], groupsByEvent: true)
         let scroll = TestSupport.canvas(for: store)
         let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -41,8 +41,47 @@ struct CanvasTests {
         block.textView.setSelectedRange(NSRange(location: 4, length: 0))
         block.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))                              // "Line\n": ordinary newline
         #expect(store.texts == ["Line\n"])
-        block.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))                              // on the empty trailing line → new block
-        #expect(store.texts == ["Line", ""])
+        block.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))                              // again: a blank line, same block
+        block.textView.insertText("More", replacementRange: block.textView.selectedRange())
+        #expect(store.texts == ["Line\n\nMore"])
+    }
+
+    /// Moving a block step by step scrolls the canvas along with it, and no further than needed.
+    @Test(arguments: [false, true]) func movedBlockStaysInView(onScreen: Bool) async throws {
+        let text = String(repeating: "Some words that wrap over a few lines. ", count: 8)
+        let (store, undo) = try await TestSupport.store((0..<30).map { "\($0) " + text })
+        let scroll = TestSupport.canvas(for: store, height: 500)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = scroll
+        if onScreen { window.orderFront(nil) }                 // takes the animated path
+        defer { window.close() }
+        let id = store.document.blocks[0].id
+        store.focusDidChange(to: id, editing: false)
+        TestSupport.sync(scroll, store)
+        let clip = scroll.contentView
+
+        func moveAndCheck(_ delta: Int) throws {
+            TestSupport.step(undo) { store.moveFocusedBlock(by: delta) }
+            TestSupport.sync(scroll, store)
+            if onScreen { RunLoop.main.run(until: Date().addingTimeInterval(0.5)) }
+            let view = try #require(scroll.canvas.blockViews.first { $0.blockID == id })
+            #expect(view.frame == view.targetFrame)
+            #expect(clip.bounds.minY <= view.frame.minY && view.frame.maxY <= clip.bounds.maxY)
+        }
+        let steps = onScreen ? 6 : 29
+        for _ in 0..<steps { try moveAndCheck(1) }
+        #expect(store.document.blocks[steps].id == id && clip.bounds.minY > 0)
+        for _ in 0..<steps { try moveAndCheck(-1) }
+        #expect(store.document.blocks[0].id == id)
+
+        // Fully visible before and after: the canvas doesn't scroll.
+        clip.setBoundsOrigin(.zero)
+        TestSupport.sync(scroll, store)
+        if !onScreen {
+            try moveAndCheck(1)
+            #expect(clip.bounds.minY == 0)
+        }
     }
 
     @Test func escapeLeavesEditing() async throws {

@@ -6,20 +6,51 @@ import WritingCore
 @Suite("Store & canvas: parking, trash, notes, labels")
 @MainActor
 struct ShelfTests {
-    @Test func parkToggleIsUndoableAndKeepsFocus() async throws {
+    @Test func parkToggleIsUndoable() async throws {
         let (store, undo) = try await TestSupport.store(["A", "B"])
-        let b = store.document.blocks[1].id
+        let a = store.document.blocks[0].id, b = store.document.blocks[1].id
         store.focusDidChange(to: b, editing: true)
         TestSupport.step(undo) { store.toggleParkFocusedBlock() }
         #expect(store.texts == ["A"] && store.document.parked.map(\.id) == [b])
-        #expect(store.isFocusedBlockParked)
-        #expect(store.focusRequest?.target.blockID == b)
+        #expect(store.focusRequest?.target.blockID == a)              // the last block: the one above
         #expect(undo.undoActionName == "Park Block")
+        store.focusDidChange(to: b, editing: false)
+        #expect(store.isFocusedBlockParked)
         TestSupport.step(undo) { store.toggleParkFocusedBlock() }
+        #expect(store.focusRequest?.target.blockID == b)              // unparking keeps the focus
         #expect(store.texts == ["A", "B"])
         undo.undo()
         undo.undo()
         #expect(store.texts == ["A", "B"] && store.document.parked.isEmpty)
+    }
+
+    /// Parking keeps your place: the next block takes over the focus, without scrolling.
+    @Test func parkingFocusesTheBlockThatTookItsPlace() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B", "C"])
+        let ids = store.document.blocks.map(\.id)
+        store.focusDidChange(to: ids[1], editing: true)
+        TestSupport.step(undo) { store.toggleParkFocusedBlock() }
+        #expect(store.focusRequest?.target == FocusTarget(blockID: ids[2], selection: nil, editing: true))
+        #expect(store.focusRequest?.reveal == false)
+        undo.undo()
+        #expect(store.texts == ["A", "B", "C"] && store.focusRequest?.target.blockID == ids[1])
+    }
+
+    @Test func parkingLeavesACollapsedShelfCollapsed() async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B", "C"])
+        let ids = store.document.blocks.map(\.id)
+        store.showsParkedShelf = false
+        store.focusDidChange(to: ids[0], editing: false)
+        TestSupport.step(undo) { store.toggleParkFocusedBlock() }
+        #expect(!store.showsParkedShelf)
+        store.focusDidChange(to: ids[1], editing: false)
+        TestSupport.step(undo) { store.moveBlock(ids[1], to: .parked, at: 0) }     // drag and drop
+        #expect(!store.showsParkedShelf && store.document.parked.count == 2)
+        #expect(store.focusRequest?.target.blockID == ids[2])          // not the hidden block
+        store.showsParkedShelf = true
+        store.focusDidChange(to: ids[2], editing: false)
+        TestSupport.step(undo) { store.toggleParkFocusedBlock() }
+        #expect(store.showsParkedShelf)                               // an open shelf stays open
     }
 
     @Test func canvasShowsShelfBelowActiveBlocksDimmed() async throws {

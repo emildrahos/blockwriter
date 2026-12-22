@@ -160,6 +160,31 @@ struct StructuralUndoTests {
         #expect(store.focusRequest?.token == before)
     }
 
+    /// After the focus is cleared, ↑ / ↓ first return to the block that had it.
+    @Test(arguments: [-1, 1]) func arrowsResumeAtTheLastFocusedBlock(delta: Int) async throws {
+        let (store, undo) = try await TestSupport.store(["A", "B", "C", "D"])
+        let ids = store.document.blocks.map(\.id)
+        store.focusDidChange(to: ids[1], editing: false)
+        store.focusDidChange(to: nil, editing: false)
+        store.focusAdjacentBlock(delta, editing: false)
+        #expect(store.focusRequest?.target == FocusTarget(blockID: ids[1], selection: nil, editing: false))
+        #expect(store.focusRequest?.reveal == true)
+
+        // The block is gone by then: the one now in its place.
+        TestSupport.step(undo) { store.trash(blockID: ids[1]) }
+        store.focusDidChange(to: nil, editing: false)
+        store.focusAdjacentBlock(delta, editing: false)
+        #expect(store.focusRequest?.target.blockID == ids[2])
+    }
+
+    @Test func arrowsWithoutAnyEarlierFocusStartAtTheEnds() async throws {
+        let (store, _) = try await TestSupport.store(["A", "B", "C"])
+        store.focusAdjacentBlock(1, editing: false)
+        #expect(store.focusRequest?.target.blockID == store.document.blocks[0].id)
+        store.focusAdjacentBlock(-1, editing: false)
+        #expect(store.focusRequest?.target.blockID == store.document.blocks[2].id)
+    }
+
     @Test func escAndReturnToggleEditing() async throws {
         let (store, _) = try await TestSupport.store(["A"])
         let id = store.document.blocks[0].id

@@ -58,6 +58,8 @@ struct CanvasState {
     var findMatches: [FindMatch] = []
     var findCurrent: FindMatch?
     var findReveal: FindReveal?
+    /// One-shot: scroll along with a block that just moved.
+    var moveReveal: MoveReveal?
 }
 
 final class CanvasDocumentView: NSView, BlockViewDelegate {
@@ -75,6 +77,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     private var editable = true
     private var focusedBlockID: UUID?
     private var lastFocusToken: UUID?
+    private var lastMoveRevealToken: UUID?
     private var didInitialFocus = false
 
     private let dropIndicator = NSView()
@@ -223,6 +226,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         let newOrder = ordered.map(\.blockID)
         let reordered = oldOrder.count == newOrder.count && oldOrder != newOrder && Set(oldOrder) == Set(newOrder)
         relayout(animated: reordered)
+        if let reveal = state.moveReveal, reveal.token != lastMoveRevealToken {
+            lastMoveRevealToken = reveal.token
+            if let view = viewsByID[reveal.blockID] { follow(view) }
+        }
 
         if let request = state.focusRequest, request.token != lastFocusToken {
             lastFocusToken = request.token
@@ -265,16 +272,76 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         let size = NSSize(width: width, height: total)
         if frame.size != size { setFrameSize(size) }
 
-        if animated {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.28
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.9, 0.3, 1)  // soft, no overshoot
+        for (view, frame) in frames { view.targetFrame = frame }
+        if animated, isOnScreen {
+            animateMove {
                 for (view, frame) in frames where view.frame != frame { view.animator().frame = frame }
             }
         } else {
             for (view, frame) in frames where view.frame != frame { view.frame = frame }
         }
         refreshHover()
+    }
+
+    /// Off screen (tests, minimised) there is nothing to animate; changes apply at once.
+    private var isOnScreen: Bool { window?.isVisible == true }
+
+    /// The shared motion of a reorder: blocks and the scroll that follows them move together.
+    private func animateMove(_ changes: () -> Void, completion: (@MainActor () -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.28
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.9, 0.3, 1)  // soft, no overshoot
+            changes()
+        } completionHandler: {
+            MainActor.assumeIsolated { completion?() }
+        }
+    }
+
+    /// Scrolls just enough to keep a moved block in view, using where it will end up (its
+    /// frame may still be animating). A block taller than the window follows its cursor
+    /// line, else its top.
+    private func follow(_ view: BlockView) {
+        guard let scrollView = enclosingScrollView else { return }
+        let clip = scrollView.contentView
+        let insets = scrollView.contentInsets               // the toolbar covers the top strip
+        let frame = view.targetFrame
+        let caret = window?.firstResponder === view.textView
+            ? view.textView.rect(for: view.textView.selectedRange())
+                .map { view.convert($0, from: view.textView).offsetBy(dx: frame.minX, dy: frame.minY) }
+            : nil
+        let height = clip.bounds.height - insets.top - insets.bottom
+        let top = clip.bounds.minY + insets.top
+
+        var origin = clip.bounds.minY
+        if typewriter, let caret {
+            origin = caret.midY - clip.bounds.height / 2
+        } else {
+            var target = frame.insetBy(dx: 0, dy: -24)
+            if target.height > height {
+                target = caret?.insetBy(dx: 0, dy: -24)
+                    ?? NSRect(x: target.minX, y: target.minY, width: target.width, height: height)
+            }
+            if target.minY < top {
+                origin = target.minY - insets.top
+            } else if target.maxY > top + height {
+                origin = target.maxY - height - insets.top
+            }
+        }
+        let maxY = max(-insets.top, self.frame.height - clip.bounds.height + insets.bottom)
+        origin = min(max(-insets.top, origin.rounded()), maxY)
+        guard abs(origin - clip.bounds.minY) >= 1 else { return }
+        let point = NSPoint(x: clip.bounds.minX, y: origin)
+        if isOnScreen {
+            animateMove {
+                clip.animator().setBoundsOrigin(point)
+            } completion: { [weak scrollView] in
+                // The scroller and the toolbar glass catch up with the final position.
+                scrollView.map { $0.reflectScrolledClipView($0.contentView) }
+            }
+        } else {
+            clip.setBoundsOrigin(point)
+            scrollView.reflectScrolledClipView(clip)
+        }
     }
 
     /// Places the "Parked" divider (if there are parked blocks); returns the next y.
@@ -427,14 +494,6 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     func blockHeightDidChange(_ block: BlockView) {
         relayout()
-    }
-
-    func blockRequestsSplit(_ block: BlockView, at offset: Int?) {
-        if block.textView.window?.firstResponder === block.textView {
-            store?.selection = block.textView.selectedRange()
-            store?.focusDidChange(to: block.blockID, editing: true)
-        }
-        store?.split(blockID: block.blockID, at: offset)
     }
 
     func blockRequestsFocus(_ block: BlockView) {
@@ -632,7 +691,8 @@ struct CanvasRepresentable: NSViewRepresentable {
             focusDimming: Preferences.shared.focusDimming,
             findMatches: store.findMatches,
             findCurrent: store.findCurrent,
-            findReveal: store.findReveal
+            findReveal: store.findReveal,
+            moveReveal: store.moveReveal
         ))
     }
 }

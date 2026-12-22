@@ -26,6 +26,12 @@ struct FindReveal: Equatable {
     var match: FindMatch
 }
 
+/// A one-shot request for the canvas to keep a block that just moved in view.
+struct MoveReveal: Equatable {
+    let token = UUID()
+    var blockID: UUID
+}
+
 /// A one-shot request for the canvas to move focus. The token makes repeated
 /// requests for the same target distinguishable.
 struct FocusRequest: Equatable {
@@ -58,6 +64,11 @@ final class DocumentStore: Document {
     private(set) var focusedBlockID: UUID?
     private(set) var isEditing = false
     private(set) var focusRequest: FocusRequest?
+    /// One-shot: the canvas scrolls along with a block moved from the keyboard or menu.
+    private(set) var moveReveal: MoveReveal?
+    /// Where the focus was before it was cleared, so ↑ / ↓ can resume there (SPEC §11).
+    /// The index (in canvas order) stands in if the block is gone by then.
+    @ObservationIgnored private var lastFocus: (blockID: UUID, index: Int)?
     var showsSidebar = true
     var showsInspector = false
     /// The Parked shelf below the active blocks on the canvas (SPEC §4).
@@ -117,6 +128,7 @@ final class DocumentStore: Document {
         newerSchemaVersion = snapshot.newerSchemaVersion
         typingGroup = nil
         focusedBlockID = nil
+        lastFocus = nil
         isEditing = false
     }
 
@@ -272,21 +284,26 @@ final class DocumentStore: Document {
         let editing = isEditing
         let clock = clock
         guard perform("Move to Trash", { $0.moveToTrash(blockID: blockID, clock: clock) ? true : nil }) != nil else { return }
-        // Focus the block that took its place, else the one above.
+        focusNeighbour(ofRemoved: loc, editing: editing)
+    }
+
+    /// After a block left its place: focus the block that took it, else the one above.
+    private func focusNeighbour(ofRemoved loc: BlockLocation, editing: Bool, reveal: Bool = true) {
         let list = loc.list == .active ? document.blocks : document.parked
         let fallback = list.isEmpty ? document.blocks : list
         if let next = fallback[safe: min(loc.index, fallback.count - 1)] {
             focusedBlockID = nil
-            requestFocus(FocusTarget(blockID: next.id, selection: nil, editing: editing))
+            requestFocus(FocusTarget(blockID: next.id, selection: nil, editing: editing), reveal: reveal)
         }
     }
 
     func moveFocusedBlock(by delta: Int) {
         guard let id = focusedBlockID else { return }
         let clock = clock
-        perform(delta < 0 ? "Move Block Up" : "Move Block Down") {
+        guard perform(delta < 0 ? "Move Block Up" : "Move Block Down", {
             $0.moveBlock(blockID: id, by: delta, clock: clock) ? true : nil
-        }
+        }) != nil else { return }
+        moveReveal = MoveReveal(blockID: id)
     }
 
     /// Drag and drop: move a block so it lands before the block at `offset`.
@@ -301,7 +318,9 @@ final class DocumentStore: Document {
         focusedBlockID.flatMap { document.location(of: $0) }?.list == .parked
     }
 
-    /// ⇧⌘P: parks an active block or unparks a parked one. Focus stays on the block.
+    /// ⇧⌘P: parks an active block or unparks a parked one. Parking keeps your place: the focus
+    /// goes to the block that took its place, and a collapsed shelf stays collapsed (SPEC §11).
+    /// Unparking keeps the focus on the block.
     func toggleParkFocusedBlock() {
         guard let id = focusedBlockID, let loc = document.location(of: id) else { return }
         let clock = clock
@@ -309,8 +328,12 @@ final class DocumentStore: Document {
         guard perform(parking ? "Park Block" : "Unpark Block", { doc in
             (parking ? doc.park(blockID: id, clock: clock) : doc.unpark(blockID: id, clock: clock)) ? true : nil
         }) != nil else { return }
-        if parking { showsParkedShelf = true }
-        requestFocus(FocusTarget(blockID: id, selection: nil, editing: isEditing))
+        if parking {
+            // Something took its place on screen, so no scrolling; only after the last block go to the one above.
+            focusNeighbour(ofRemoved: loc, editing: isEditing, reveal: loc.index >= document.blocks.count)
+        } else {
+            requestFocus(FocusTarget(blockID: id, selection: nil, editing: isEditing))
+        }
     }
 
     /// Drag and drop within or between the active list and the shelf.
@@ -318,8 +341,11 @@ final class DocumentStore: Document {
         guard let from = document.location(of: blockID) else { return }
         let clock = clock
         let name = from.list == list ? "Move Block" : (list == .parked ? "Park Block" : "Unpark Block")
-        perform(name) { $0.moveBlock(blockID: blockID, to: list, at: index, clock: clock) ? true : nil }
-        if list == .parked { showsParkedShelf = true }
+        guard perform(name, { $0.moveBlock(blockID: blockID, to: list, at: index, clock: clock) ? true : nil }) != nil else { return }
+        // Dropped into the collapsed shelf: the focus can't stay on a block that isn't shown.
+        if from.list == .active, list == .parked, !showsParkedShelf, focusedBlockID == blockID {
+            focusNeighbour(ofRemoved: from, editing: isEditing, reveal: false)
+        }
     }
 
     /// Restores a block from the Trash and puts the cursor in it.
@@ -605,11 +631,16 @@ final class DocumentStore: Document {
     }
 
     /// Focus the previous (-1) or next (+1) block; the cursor lands at the end of its text.
+    /// With no focus, first return to the block that had it last.
     func focusAdjacentBlock(_ delta: Int, editing: Bool = true) {
         let all = navigationOrder
         guard !all.isEmpty else { return }
         guard let id = focusedBlockID, let index = all.firstIndex(where: { $0.id == id }) else {
-            requestFocus(FocusTarget(blockID: (delta > 0 ? all.first : all.last)!.id, selection: nil, editing: editing))
+            let resumed = lastFocus.map { last in
+                all.first { $0.id == last.blockID } ?? all[min(last.index, all.count - 1)]
+            }
+            let target = resumed ?? (delta > 0 ? all[0] : all[all.count - 1])
+            requestFocus(FocusTarget(blockID: target.id, selection: nil, editing: editing))
             return
         }
         let target = index + delta
@@ -643,6 +674,9 @@ final class DocumentStore: Document {
     /// Reported by the canvas whenever focus actually moves.
     func focusDidChange(to blockID: UUID?, editing: Bool) {
         let previous = focusedBlockID
+        if blockID == nil, let previous, let index = navigationOrder.firstIndex(where: { $0.id == previous }) {
+            lastFocus = (previous, index)
+        }
         if focusedBlockID != blockID { focusedBlockID = blockID }
         if isEditing != editing { isEditing = editing }
         if previous != blockID {

@@ -58,8 +58,6 @@ protocol BlockViewDelegate: AnyObject {
     func blockSelectionDidChange(_ block: BlockView)
     func blockDidBeginEditing(_ block: BlockView)
     func blockHeightDidChange(_ block: BlockView)
-    /// Return on an empty trailing line, or the split button.
-    func blockRequestsSplit(_ block: BlockView, at offset: Int?)
     func blockRequestsLeaveEditing(_ block: BlockView)
     /// A click in the block's padding (not on its text): edit it, cursor at the end.
     func blockRequestsFocus(_ block: BlockView)
@@ -77,6 +75,8 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     let blockID: UUID
     let textView = BlockTextView.make()
     weak var delegate: BlockViewDelegate?
+    /// Where the canvas layout puts this block; `frame` lags behind while a reorder animates.
+    var targetFrame: NSRect = .zero
 
     /// Width of the left gutter that holds the drag handle.
     static let gutter: CGFloat = 36
@@ -566,15 +566,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
-        case #selector(NSResponder.insertNewline(_:)):
-            // Return on an empty trailing line creates a new block (SPEC §5.1, §11).
-            let selection = textView.selectedRange()
-            let string = textView.string
-            if selection.length == 0, selection.location == textLength, string.hasSuffix("\n") {
-                delegate?.blockRequestsSplit(self, at: selection.location)
-                return true
-            }
-            return false
         case #selector(NSResponder.deleteBackward(_:)):
             skipHiddenMarkersBeforeDeleting(forward: false)
             return false
