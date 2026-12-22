@@ -678,7 +678,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 /// number opens the version menu. A version added by an AI app shows `AI v2 ✓ ✕` (`AI new ✓ ✕` for a new block) until it is kept
 /// or rejected, then `‹ v2 ✓ ›` or `v1 ✕` until the document is closed. Never takes focus. Drawn
 /// as one view (no subviews) so 300 blocks stay cheap to create.
-final class VersionControlView: NSView {
+final class VersionControlView: NSView, NSViewToolTipOwner {
     var onStep: ((Int) -> Void)?
     var onDecide: ((Bool) -> Void)?
     var menuProvider: (() -> NSMenu?)?
@@ -686,6 +686,7 @@ final class VersionControlView: NSView {
     private(set) var title = "v1"
     private(set) var isAI = false
     private(set) var isKept: Bool?
+    private var isNew = false
     private var showsArrows = false
     private var canStepBack = false
     private var canStepForward = false
@@ -725,11 +726,12 @@ final class VersionControlView: NSView {
         titleWidth = ceil((title as NSString).size(withAttributes: [.font: Self.font]).width) + 6
         let width = titleWidth + (showsArrows ? 2 * Self.arrowWidth : 0) + (isAI ? 2 * Self.decisionWidth : 0)
         setFrameSize(NSSize(width: width, height: Self.height))
+        self.isNew = isNew
+        toolTip = nil
         removeAllToolTips()
         if isAI {
-            addToolTip(titleRect, owner: (isNew ? "New block from an AI app, not checked yet" : "Added by an AI app, not checked yet") as NSString, userData: nil)
-            addToolTip(keepRect, owner: "Keep (⌥⌘K)" as NSString, userData: nil)
-            addToolTip(rejectRect, owner: (isNew ? "Reject: move to the Trash (⌥⌘⌫)" : "Reject: go back to your text (⌥⌘⌫)") as NSString, userData: nil)
+            // The owner isn't retained, so it is the view itself, which is asked for the text.
+            for rect in [titleRect, keepRect, rejectRect] { addToolTip(rect, owner: self, userData: nil) }
         } else {
             toolTip = isKept.map { $0 ? "Versions · AI version kept" : "Versions · AI version rejected" } ?? "Versions"
         }
@@ -740,6 +742,16 @@ final class VersionControlView: NSView {
             NSAccessibilityCustomAction(name: "Reject") { [weak self] in self?.onDecide?(false); return true },
         ] : [])
         needsDisplay = true
+    }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
+        aiToolTip(at: point)
+    }
+
+    func aiToolTip(at point: NSPoint) -> String {
+        if point.x >= rejectRect.minX { return isNew ? "Reject: move to the Trash (⌥⌘⌫)" : "Reject: go back to your text (⌥⌘⌫)" }
+        if point.x >= keepRect.minX { return "Keep (⌥⌘K)" }
+        return isNew ? "New block from an AI app, not checked yet" : "Added by an AI app, not checked yet"
     }
 
     override var fittingSize: NSSize { frame.size }

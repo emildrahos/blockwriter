@@ -69,6 +69,10 @@ struct ReviewTests {
             let control = views[i].versionControl
             TestSupport.step(undo) { control.press(at: NSPoint(x: control.frame.width - x, y: 9), time: 0) }
         }
+        let control = views[0].versionControl, width = control.frame.width
+        #expect([width - 40, width - 25, width - 8].map { control.aiToolTip(at: NSPoint(x: $0, y: 9)) }
+                == ["Added by an AI app, not checked yet", "Keep (⌥⌘K)", "Reject: go back to your text (⌥⌘⌫)"])
+        #expect(control.toolTip == nil && views[1].versionControl.toolTip == "Versions")
         click(0, fromRight: 25)                                                           // ✓
         click(2, fromRight: 8)                                                            // ✕
         #expect(titles() == ["v2 ✓", "v1", "v1 ✕", "AI v2"])
