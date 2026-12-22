@@ -2,7 +2,7 @@
 
 A calm, native Mac writing app for people who think in pieces.
 
-![A short story in Blockwriter: the outline with chapters on the left, the text in blocks on the right](docs/hero.png)
+![A short story in Blockwriter: chapters in the outline on the left, and a rewritten block with its previous version below it](docs/hero.png)
 
 You write in **blocks**, one thought each. Move them around until the order feels right, and rewrite any of them as often as you like: every **version** is kept. The finished text is simply the version showing in each block, read from top to bottom.
 
