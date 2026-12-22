@@ -29,11 +29,10 @@ struct FooterView: View {
                 Spacer(minLength: 12)
                 let save = FooterText.save(store.saveStatus, now: context.date)
                 let toCheck = store.blocksToReview.count
-                if toCheck > 0, !store.isReviewing, !store.isReadOnly {
-                    Button(ReviewBar.status(count: toCheck, position: nil)) { store.stepReview(by: 1) }
+                if toCheck > 0, !store.isReadOnly {
+                    Button(FooterText.toCheck(toCheck)) { store.stepReview(by: 1) }
                         .buttonStyle(.plain)
-                        .foregroundStyle(Color.ink)
-                        .help("Go through them one by one: keep or reject")
+                        .help("Go to the next one (⌥⌘→). Keep or reject it with ✓ ✕ in the margin.")
                         .fixedSize()
                     if AIAccess.shared.status == .on || save != nil || !Preferences.shared.showsShortcutHints { Text(" · ") }
                 }
@@ -76,6 +75,8 @@ enum FooterText {
     static let showShortcuts = "Shortcuts ⇧⌘K"
     /// Shown while AI apps can read the open documents.
     static func aiAccess(canAddVersions: Bool) -> String { canAddVersions ? "AI can add versions" : "AI can read" }
+
+    static func toCheck(_ n: Int) -> String { plural(n, "AI version", "AI versions") + " to check" }
 
     static func plural(_ n: Int, _ one: String, _ many: String) -> String {
         "\(n.formatted()) \(n == 1 ? one : many)"

@@ -26,28 +26,28 @@ struct BlockPresentation: Equatable {
     var isChapter = false
     /// The current version was added by an AI app and isn't checked yet (SPEC §11, AI access).
     var isAI = false
+    /// Decided since the document was opened: kept (`true`) or rejected.
+    var isAIKept: Bool?
 
     struct Reference: Equatable {
         var number: Int
         var text: String
     }
 
-    /// `comparedWith`: shown as the reference whatever the settings (review of an AI version).
-    init(block: Block, hideAllReferences: Bool, comparedWith: Version? = nil) {
+    init(block: Block, hideAllReferences: Bool, decision: AIDecision? = nil) {
         let current = block.currentVersion
         text = current.text
         versionNumber = current.number
         versionCount = block.versions.count
         canStepBack = block.versions.contains { $0.number < current.number }
         canStepForward = block.versions.contains { $0.number > current.number }
-        if let comparedWith {
-            reference = Reference(number: comparedWith.number, text: comparedWith.text)
-        } else if block.showsReference(hideAll: hideAllReferences), let ref = block.referenceVersion {
+        if block.showsReference(hideAll: hideAllReferences), let ref = block.referenceVersion {
             reference = Reference(number: ref.number, text: ref.text)
         }
         label = block.label
         isChapter = block.isChapter
         isAI = current.needsReview
+        if !isAI, let decision, decision.versionID == current.id { isAIKept = decision.isKept }
         hasNote = !block.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -78,6 +78,7 @@ protocol BlockViewDelegate: AnyObject {
     func blockRequestsSelection(_ block: BlockView)
     /// The version control's arrows.
     func blockRequestsVersionStep(_ block: BlockView, by delta: Int)
+    func blockDecidesAIVersion(_ block: BlockView, keep: Bool)
     /// The menu behind the version control's number.
     func blockVersionMenu(_ block: BlockView) -> NSMenu?
 }
@@ -256,6 +257,10 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             guard let self else { return }
             self.delegate?.blockRequestsVersionStep(self, by: delta)
         }
+        versionControl.onDecide = { [weak self] keep in
+            guard let self else { return }
+            self.delegate?.blockDecidesAIVersion(self, keep: keep)
+        }
         versionControl.menuProvider = { [weak self] in
             guard let self else { return nil }
             return self.delegate?.blockVersionMenu(self)
@@ -318,8 +323,8 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     }
 
     private func applyChrome(_ p: BlockPresentation) {
-        let markChanged = versionControl.isAI != p.isAI
-        versionControl.update(number: p.versionNumber, count: p.versionCount, isAI: p.isAI,
+        let markChanged = versionControl.isAI != p.isAI || versionControl.isKept != p.isAIKept
+        versionControl.update(number: p.versionNumber, count: p.versionCount, isAI: p.isAI, isKept: p.isAIKept,
                               canStepBack: p.canStepBack, canStepForward: p.canStepForward)
         if markChanged { updateControls(animated: false) }
         if let reference = p.reference {
@@ -440,9 +445,9 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private func updateControls(animated: Bool = true) {
         let handleAlpha: CGFloat = isHovered ? 1 : 0
-        // The version control also stays visible while the block is focused, and marks AI versions.
+        // The version control also stays visible while the block is focused, and marks AI versions, checked or not.
         let isActive = isHovered || focusState != .none
-        let versionAlpha: CGFloat = isActive || presentation.isAI ? 1 : 0
+        let versionAlpha: CGFloat = isActive || presentation.isAI || presentation.isAIKept != nil ? 1 : 0
         let chapterAlpha: CGFloat = isShownAlone || isActive ? 1 : 0
         if animated, window?.isVisible == true {
             NSAnimationContext.runAnimationGroup { context in
@@ -666,45 +671,71 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
 // MARK: - Version control
 
-/// `‹ v2 / 3 ›` in the block's right margin (SPEC §4), `‹ AI v2 / 3 ›` for a version added by an AI app. The arrows step through
-/// versions; the number opens the version menu. Never takes focus. Drawn as one
-/// view (no subviews) so 300 blocks stay cheap to create.
+/// `‹ v2 / 3 ›` in the block's right margin (SPEC §4). The arrows step through versions; the
+/// number opens the version menu. A version added by an AI app shows `AI v2 ✓ ✕` until it is kept
+/// or rejected, then `‹ v2 ✓ ›` or `v1 ✕` until the document is closed. Never takes focus. Drawn
+/// as one view (no subviews) so 300 blocks stay cheap to create.
 final class VersionControlView: NSView {
     var onStep: ((Int) -> Void)?
+    var onDecide: ((Bool) -> Void)?
     var menuProvider: (() -> NSMenu?)?
 
     private(set) var title = "v1"
+    private(set) var isAI = false
+    private(set) var isKept: Bool?
     private var showsArrows = false
     private var canStepBack = false
     private var canStepForward = false
     private var titleWidth: CGFloat = 0
+    private var lastDecision: TimeInterval = 0
 
     private static let arrowWidth: CGFloat = 12
+    private static let decisionWidth: CGFloat = 17
     private static let height: CGFloat = 18
     private static let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-    private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 9, weight: .medium)
-    private static let left = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Previous version")?
-        .withSymbolConfiguration(symbolConfig)
-    private static let right = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Next version")?
-        .withSymbolConfiguration(symbolConfig)
+    private static func symbol(_ name: String, _ size: CGFloat, _ weight: NSFont.Weight, _ description: String) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: description)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight))
+    }
+    private static let left = symbol("chevron.left", 9, .medium, "Previous version")
+    private static let right = symbol("chevron.right", 9, .medium, "Next version")
+    private static let keep = symbol("checkmark", 11, .semibold, "Keep")
+    private static let reject = symbol("xmark", 11, .semibold, "Reject")
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    private(set) var isAI = false
-
-    func update(number n: Int, count: Int, isAI: Bool, canStepBack: Bool, canStepForward: Bool) {
+    func update(number n: Int, count: Int, isAI: Bool, isKept: Bool?, canStepBack: Bool, canStepForward: Bool) {
         self.isAI = isAI
-        title = (isAI ? "AI " : "") + (count > 1 ? "v\(n) / \(count)" : "v\(n)")
-        showsArrows = count > 1
+        self.isKept = isKept
+        if isAI {
+            title = "AI v\(n)"
+        } else if let isKept {
+            title = "v\(n) " + (isKept ? "✓" : "✕")
+        } else {
+            title = count > 1 ? "v\(n) / \(count)" : "v\(n)"
+        }
+        showsArrows = count > 1 && !isAI
         self.canStepBack = canStepBack
         self.canStepForward = canStepForward
         titleWidth = ceil((title as NSString).size(withAttributes: [.font: Self.font]).width) + 6
-        let width = titleWidth + (showsArrows ? 2 * Self.arrowWidth : 0)
+        let width = titleWidth + (showsArrows ? 2 * Self.arrowWidth : 0) + (isAI ? 2 * Self.decisionWidth : 0)
         setFrameSize(NSSize(width: width, height: Self.height))
-        toolTip = isAI ? "Added by an AI app, not checked yet" : "Versions"
-        setAccessibilityLabel("Version \(n) of \(count)" + (isAI ? ", added by an AI app" : ""))
+        removeAllToolTips()
+        if isAI {
+            addToolTip(titleRect, owner: "Added by an AI app, not checked yet" as NSString, userData: nil)
+            addToolTip(keepRect, owner: "Keep (⌥⌘K)" as NSString, userData: nil)
+            addToolTip(rejectRect, owner: "Reject: go back to your text (⌥⌘⌫)" as NSString, userData: nil)
+        } else {
+            toolTip = isKept.map { $0 ? "Versions · AI version kept" : "Versions · AI version rejected" } ?? "Versions"
+        }
+        let state = isAI ? ", added by an AI app, not checked" : isKept.map { $0 ? ", AI version kept" : ", AI version rejected" } ?? ""
+        setAccessibilityLabel("Version \(n) of \(count)" + state)
+        setAccessibilityCustomActions(isAI ? [
+            NSAccessibilityCustomAction(name: "Keep") { [weak self] in self?.onDecide?(true); return true },
+            NSAccessibilityCustomAction(name: "Reject") { [weak self] in self?.onDecide?(false); return true },
+        ] : [])
         needsDisplay = true
     }
 
@@ -713,33 +744,49 @@ final class VersionControlView: NSView {
     private var titleRect: NSRect {
         NSRect(x: showsArrows ? Self.arrowWidth : 0, y: 0, width: titleWidth, height: Self.height)
     }
+    private var keepRect: NSRect { NSRect(x: titleRect.maxX, y: 0, width: Self.decisionWidth, height: Self.height) }
+    private var rejectRect: NSRect { keepRect.offsetBy(dx: Self.decisionWidth, dy: 0) }
 
     override func draw(_ dirtyRect: NSRect) {
         let attributes: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: Theme.inkFaint]
         let size = (title as NSString).size(withAttributes: attributes)
         let r = titleRect
         (title as NSString).draw(at: NSPoint(x: r.minX + 3, y: (r.height - size.height) / 2), withAttributes: attributes)
+        if isAI {
+            drawSymbol(Self.keep, in: keepRect, color: Theme.accent)
+            drawSymbol(Self.reject, in: rejectRect, color: Theme.inkSecondary)
+        }
         guard showsArrows else { return }
-        drawArrow(Self.left, in: NSRect(x: 0, y: 0, width: Self.arrowWidth, height: Self.height), enabled: canStepBack)
-        drawArrow(Self.right, in: NSRect(x: r.maxX, y: 0, width: Self.arrowWidth, height: Self.height), enabled: canStepForward)
+        drawSymbol(Self.left, in: NSRect(x: 0, y: 0, width: Self.arrowWidth, height: Self.height),
+                   color: Theme.inkFaint, fraction: canStepBack ? 1 : 0.35)
+        drawSymbol(Self.right, in: NSRect(x: r.maxX, y: 0, width: Self.arrowWidth, height: Self.height),
+                   color: Theme.inkFaint, fraction: canStepForward ? 1 : 0.35)
     }
 
-    private func drawArrow(_ image: NSImage?, in rect: NSRect, enabled: Bool) {
+    private func drawSymbol(_ image: NSImage?, in rect: NSRect, color: NSColor, fraction: CGFloat = 1) {
         guard let image else { return }
         let tinted = NSImage(size: image.size, flipped: false) { bounds in
             image.draw(in: bounds)
-            Theme.inkFaint.set()
+            color.set()
             bounds.fill(using: .sourceAtop)
             return true
         }
         let origin = NSPoint(x: rect.midX - image.size.width / 2, y: rect.midY - image.size.height / 2)
         tinted.draw(in: NSRect(origin: origin, size: image.size), from: .zero, operation: .sourceOver,
-                    fraction: enabled ? 1 : 0.35)
+                    fraction: fraction, respectFlipped: true, hints: nil)
     }
 
     override func mouseDown(with event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil)
-        if showsArrows, p.x < Self.arrowWidth {
+        // A double click on ✓ or ✕ must not also hit what takes their place.
+        guard event.timestamp - lastDecision > NSEvent.doubleClickInterval else { return }
+        press(at: convert(event.locationInWindow, from: nil), time: event.timestamp)
+    }
+
+    func press(at p: NSPoint, time: TimeInterval) {
+        if isAI, p.x >= keepRect.minX {
+            lastDecision = time
+            onDecide?(p.x < rejectRect.minX)
+        } else if showsArrows, p.x < Self.arrowWidth {
             if canStepBack { onStep?(-1) }
         } else if showsArrows, p.x >= titleRect.maxX {
             if canStepForward { onStep?(1) }

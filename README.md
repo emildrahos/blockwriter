@@ -12,7 +12,7 @@ A calm, native Mac writing app for people who think in pieces.
 
 You write in **blocks**, one thought each. Move them around until the order feels right, and rewrite any of them as often as you like: every **version** is kept. The finished text is simply the version showing in each block, read from top to bottom.
 
-**Small and native:** under 6 MB installed (a 2.8 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac unless you let an AI app read it (off by default, see below).
+**Small and native:** under 6 MB installed (a 2.9 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac unless you let an AI app read it (off by default, see below).
 
 ## Features
 
@@ -43,7 +43,7 @@ You write in **blocks**, one thought each. Move them around until the order feel
 - Ask Claude about the document you have open: feedback on the whole text, a question about a chapter, a comparison of two versions, or just "this paragraph": it sees which block is selected
 - By default it can only read, and it never sees your private notes or the Trash
 - If you allow it separately, it can add new versions of your blocks and chapter titles, marked *AI*: Czech accents in a text typed without them, for example. Your own text is kept, and one ⌘Z takes the changes back
-- Go through its changes one by one, with the changed words highlighted, and keep or reject each
+- Keep or reject each change with ✓ and ✕ beside the block; the changed words are highlighted
 - Off by default. Turn it on in Settings ▸ AI Access, then click *Add to Claude Desktop…* once
 - Other AI apps that can start a local MCP server should work too (*Copy Setup*), but only Claude Desktop has been tried
 - What the AI app reads usually goes to the company behind it: to Anthropic with Claude

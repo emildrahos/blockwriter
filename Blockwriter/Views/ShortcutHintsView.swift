@@ -36,7 +36,7 @@ enum ShortcutHints {
             hints = [ShortcutHint("↑ ↓", "Select a block"), ShortcutHint("⌘F", "Find"), ShortcutHint("⇧⌘E", "Read mode")]
             if !store.isReadOnly { hints.insert(ShortcutHint("⇧⌘↩", "New chapter"), at: 1) }
         }
-        if store.isReviewBarVisible { hints.insert(ShortcutHint("⌥⌘← →", "AI versions"), at: 0) }
+        if !store.blocksToReview.isEmpty { hints.insert(ShortcutHint("⌥⌘← →", "AI versions"), at: 0) }
         if store.blockUnderReview != nil {
             hints.insert(contentsOf: [ShortcutHint("⌥⌘K", "Keep AI version"), ShortcutHint("⌥⌘⌫", "Reject AI version")], at: 0)
         }

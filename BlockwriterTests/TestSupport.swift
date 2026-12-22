@@ -49,7 +49,7 @@ enum TestSupport {
                     focusMode: store.isFocusMode, typewriter: typewriter,
                     findMatches: store.findMatches, findCurrent: store.findCurrent,
                     findReveal: store.findReveal, review: store.reviewComparison,
-                    reviewReveal: store.reviewReveal, moveReveal: store.moveReveal,
+                    aiDecisions: store.aiDecisions, moveReveal: store.moveReveal,
                     shownChapterID: store.shownChapterRange == nil ? nil : store.shownChapterID,
                     firstIndex: store.shownChapterRange?.lowerBound ?? 0)
     }

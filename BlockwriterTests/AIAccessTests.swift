@@ -137,7 +137,7 @@ struct AIAccessTests {
         store.focusDidChange(to: nil, editing: false)
         TestSupport.sync(scroll, store)
         let views = scroll.canvas.blockViews
-        #expect(views[0].text == "Příliš žluťoučký kůň" && views[0].versionControl.title == "AI v2 / 2" && views[0].versionControl.alphaValue == 1)
+        #expect(views[0].text == "Příliš žluťoučký kůň" && views[0].versionControl.title == "AI v2" && views[0].versionControl.alphaValue == 1)
         #expect(views[1].versionControl.title == "v1" && views[1].versionControl.alphaValue == 0)
         #expect(views[0].presentation.reference == nil)
 

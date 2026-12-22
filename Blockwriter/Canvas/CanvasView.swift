@@ -67,9 +67,10 @@ struct CanvasState {
     var findMatches: [FindMatch] = []
     var findCurrent: FindMatch?
     var findReveal: FindReveal?
-    /// The AI version being checked (SPEC §11): its original shows below, differing words are marked.
+    /// The unchecked AI version in the focused block (SPEC §11): differing words are marked.
     var review: ReviewComparison?
-    var reviewReveal: MoveReveal?
+    /// Kept and rejected AI versions, by block.
+    var aiDecisions: [UUID: AIDecision] = [:]
     /// One-shot: scroll along with a block that just moved.
     var moveReveal: MoveReveal?
     /// Set while only one chapter is shown: `blocks` are that chapter's, starting at
@@ -201,7 +202,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             let focusedThis = block.id == state.focusedBlockID
             let shown = state.referenceDisplay.shows(focused: focusedThis, editing: focusedThis && state.isEditing)
             let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences || !shown,
-                                                 comparedWith: state.review?.blockID == block.id ? state.review?.base : nil)
+                                                 decision: state.aiDecisions[block.id])
             let view: BlockView
             if let existing = remaining.removeValue(forKey: block.id) {
                 view = existing
@@ -259,7 +260,9 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         for match in state.findMatches { highlights[match.blockID, default: []].append(match.range) }
         if let review = state.review { highlights[review.blockID] = review.diff.new }   // never together with find
         for view in blockViews {
-            view.setReferenceHighlights(state.review?.blockID == view.blockID ? state.review!.diff.old : [])
+            // Only if the original is what shows below (another version can be pinned).
+            let comparison = state.review.flatMap { $0.blockID == view.blockID && $0.baseText == view.presentation.reference?.text ? $0 : nil }
+            view.setReferenceHighlights(comparison?.diff.old ?? [])
             let current = state.findCurrent?.blockID == view.blockID ? state.findCurrent?.range : nil
             view.setFindHighlights(highlights[view.blockID] ?? [], current: current)
         }
@@ -281,12 +284,6 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         if let reveal = state.moveReveal, reveal.token != lastMoveRevealToken {
             lastMoveRevealToken = reveal.token
             if let view = viewsByID[reveal.blockID] { follow(view) }
-        }
-
-        // Only once the comparison is part of the block: it makes the block taller.
-        if let reveal = state.reviewReveal, reveal.token != lastReviewRevealToken, state.review?.blockID == reveal.blockID {
-            lastReviewRevealToken = reveal.token
-            DispatchQueue.main.async { [weak self] in self?.revealForReview(reveal.blockID) }
         }
 
         if let request = state.focusRequest, request.token != lastFocusToken {
@@ -629,24 +626,6 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         enclosingScrollView?.reflectScrolledClipView(clip)
     }
 
-    private var lastReviewRevealToken: UUID?
-    /// Room for the review bar at the top.
-    private static let reviewBarSpace: CGFloat = 64
-
-    /// Brings the whole block into view, below the review bar; of a very tall one the top.
-    private func revealForReview(_ blockID: UUID) {
-        guard let view = viewsByID[blockID], let scroll = enclosingScrollView else { return }
-        relayout()
-        let clip = scroll.contentView
-        let top = scroll.contentInsets.top + Self.reviewBarSpace
-        let room = clip.bounds.height - top - 24
-        guard view.frame.minY < clip.bounds.minY + top || view.frame.maxY > clip.bounds.maxY - 24 else { return }
-        let wanted = view.frame.minY - top - max(0, (room - view.frame.height) / 2)
-        let maxY = max(-scroll.contentInsets.top, frame.height - clip.bounds.height)
-        clip.setBoundsOrigin(NSPoint(x: clip.bounds.minX, y: min(max(-scroll.contentInsets.top, wanted.rounded()), maxY)))
-        scroll.reflectScrolledClipView(clip)
-    }
-
     /// Scrolls a find match into view, roughly centred.
     private func reveal(_ match: FindMatch) {
         guard let view = viewsByID[match.blockID], let clip = enclosingScrollView?.contentView else { return }
@@ -688,6 +667,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     func blockRequestsToggleShownChapter(_ block: BlockView) {
         store?.toggleShownChapter(block.blockID)
+    }
+
+    func blockDecidesAIVersion(_ block: BlockView, keep: Bool) {
+        if keep { store?.keepAIVersion(blockID: block.blockID) } else { store?.rejectAIVersion(blockID: block.blockID) }
     }
 
     func blockRequestsVersionStep(_ block: BlockView, by delta: Int) {
@@ -884,7 +867,7 @@ struct CanvasRepresentable: NSViewRepresentable {
             findCurrent: store.findCurrent,
             findReveal: store.findReveal,
             review: store.reviewComparison,
-            reviewReveal: store.reviewReveal,
+            aiDecisions: store.aiDecisions,
             moveReveal: store.moveReveal,
             shownChapterID: store.shownChapterRange == nil ? nil : store.shownChapterID,
             firstIndex: store.shownChapterRange?.lowerBound ?? 0

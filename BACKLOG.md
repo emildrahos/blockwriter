@@ -44,7 +44,7 @@ Nothing yet.
 
 ## Done
 
-- **Review of AI versions:** go through them one by one with the changed words marked; keep, reject or keep all (2026-12-22; SPEC §11, AI access).
+- **Review of AI versions:** ✓ and ✕ in the margin keep or reject each, changed words are marked (2026-12-22; SPEC §11, AI access).
 - **Versions of chapter titles**, also for AI apps, and **AI apps see the selected block** and the text marked in it (2026-12-22; SPEC §11).
 - **No stray cursor on opening** (2026-12-22): when a file loaded late, the cursor could stay in the empty placeholder block.
 - **AI versions:** a connected AI app can add new versions of blocks, marked AI, with the user's text kept; its own setting, off by default (2026-12-22; SPEC §11).

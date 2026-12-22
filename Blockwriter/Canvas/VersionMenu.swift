@@ -20,6 +20,20 @@ enum VersionMenu {
             menu.addItem(item)
         }
 
+        if block.currentVersion.needsReview {
+            menu.addItem(.separator())
+            let decisions: [(String, () -> Void)] = [
+                ("Keep AI Version", { store.keepAIVersion(blockID: blockID) }),
+                ("Reject AI Version", { store.rejectAIVersion(blockID: blockID) }),
+                ("Keep All AI Versions", { store.keepAllAIVersions() }),
+            ]
+            for (title, action) in decisions {
+                let item = ClosureMenuItem(title: title, handler: action)
+                item.isEnabled = editable
+                menu.addItem(item)
+            }
+        }
+
         menu.addItem(.separator())
         let canCreate = editable && !block.currentVersion.isPristineEmpty
         let blank = ClosureMenuItem(title: "New Blank Version") { store.newVersion(.blank, blockID: blockID) }
