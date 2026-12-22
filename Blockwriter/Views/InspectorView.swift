@@ -152,6 +152,16 @@ private struct BlockVersionsSection: View {
     }
 }
 
+/// Marks a version added by an AI app.
+private struct AITag: View {
+    var body: some View {
+        Text("AI")
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(Color.inkSecondary)
+            .help("Added by an AI app")
+    }
+}
+
 /// A non-current version in one line: number, words, lineage, reference tag.
 private struct CompactVersionRow: View {
     let version: Version
@@ -167,6 +177,7 @@ private struct CompactVersionRow: View {
             Text(TextStats.wordCount(version.text) == 1 ? "1 word" : "\(TextStats.wordCount(version.text)) words")
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(Color.inkSecondary)
+            if version.isAI { AITag() }
             if isReference {
                 Text("reference")
                     .font(.system(size: 10))
@@ -202,6 +213,7 @@ private struct VersionRow: View {
                     Circle().fill(Color.accent).frame(width: 6, height: 6)
                         .accessibilityLabel("current")
                 }
+                if version.isAI { AITag() }
                 if isReference {
                     Text("reference")
                         .font(.system(size: 10))
@@ -284,7 +296,7 @@ private struct DocumentStatsSection: View {
                 row("Writing time", Formatters.duration(s.writingSeconds))
                 Divider().gridCellUnsizedAxes(.horizontal)
                 row("Written in total", FooterText.plural(s.writtenInTotal, "word", "words"))
-                    .help("Words across all versions of all blocks, including parked and trashed ones.")
+                    .help("Words across all versions of all blocks, including parked and trashed ones. AI versions are left out.")
                 row("Versions", s.versionCount.formatted())
             }
         }

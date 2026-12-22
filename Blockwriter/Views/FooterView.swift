@@ -29,8 +29,8 @@ struct FooterView: View {
                 Spacer(minLength: 12)
                 let save = FooterText.save(store.saveStatus, now: context.date)
                 if AIAccess.shared.status == .on {
-                    Text(FooterText.aiAccess)
-                        .help("Connected AI apps can read the open documents. Turn this off in Settings ▸ AI Access.")
+                    Text(FooterText.aiAccess(canAddVersions: Preferences.shared.allowsAIVersions))
+                        .help("Connected AI apps can use the open documents. Turn this off in Settings ▸ AI Access.")
                         .fixedSize()
                     if save != nil || !Preferences.shared.showsShortcutHints { Text(" · ") }
                 }
@@ -66,7 +66,7 @@ enum FooterText {
     /// Shown while the shortcuts panel is hidden: how to get it back.
     static let showShortcuts = "Shortcuts ⇧⌘K"
     /// Shown while AI apps can read the open documents.
-    static let aiAccess = "AI can read"
+    static func aiAccess(canAddVersions: Bool) -> String { canAddVersions ? "AI can add versions" : "AI can read" }
 
     static func plural(_ n: Int, _ one: String, _ many: String) -> String {
         "\(n.formatted()) \(n == 1 ? one : many)"

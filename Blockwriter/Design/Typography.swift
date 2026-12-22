@@ -224,6 +224,12 @@ final class Preferences {
         }
     }
 
+    /// Settings ▸ AI Access: connected AI apps may also add versions to blocks. Only counts together
+    /// with `allowsAIAccess`.
+    var allowsAIVersions: Bool {
+        didSet { Self.defaults.set(allowsAIVersions, forKey: "allowsAIVersions") }
+    }
+
     /// Content size of the last used document window; new windows open with it (SPEC §11).
     var windowSize: CGSize {
         didSet {
@@ -252,6 +258,7 @@ final class Preferences {
         blockWidth = BlockWidth(rawValue: defaults.string(forKey: "blockWidth") ?? "") ?? .medium
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
         allowsAIAccess = defaults.bool(forKey: "allowsClaudeAccess")
+        allowsAIVersions = defaults.bool(forKey: "allowsAIVersions")
         showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
         showsShortcutHints = defaults.object(forKey: "showsShortcutHints") as? Bool ?? true
         referenceDisplay = ReferenceDisplay(rawValue: defaults.string(forKey: "referenceDisplay") ?? "") ?? .whileEditing

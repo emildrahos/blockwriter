@@ -6,10 +6,10 @@ Ideas and planned work beyond v1. **SPEC.md** describes what the app does and re
 
 ## Next
 
-- **AI access, changes:** build on the read-only version (SPEC §11, AI access) so Claude or another AI app can, for example, add Czech diacritics to a text typed without them.
-  - *It can:* add a new version to one or many blocks, marked as AI, with the original as its reference; add new blocks, also marked. It can't delete, overwrite or move anything.
+- **AI access, new blocks:** build on AI versions (SPEC §11, AI access) so Claude or another AI app can also add new blocks.
+  - New blocks are marked as AI too. The AI app still can't delete, overwrite or move anything.
   - *Rules:* one undo step per batch; a change is refused if the block was edited after it was read; a diacritics-only check warns when anything else changed; AI text doesn't count as writing time; no third-party libraries. A separate setting from reading.
-  - *Steps:* 1. AI versions; 2. new blocks; 3. stepping through AI versions to keep or reject them.
+  - *Steps:* 1. new blocks; 2. stepping through AI versions to keep or reject them.
 
 ## Later
 
@@ -45,6 +45,7 @@ Nothing yet.
 
 ## Done
 
+- **AI versions:** a connected AI app can add new versions of blocks, marked AI, with the user's text kept; its own setting, off by default (2026-12-22; SPEC §11).
 - **AI access:** Claude Desktop, or another app with local MCP servers, can read open documents; off by default (2026-12-22; SPEC §11).
 - **Missing icon after an update** (2026-12-22): built apps kept an old folder date, so macOS showed a wrong cached icon.
 - **New app icon**: a pencil made of three blocks, in moss and paper colours (2026-12-22; SPEC §11).

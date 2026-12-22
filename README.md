@@ -41,7 +41,8 @@ You write in **blocks**, one thought each. Move them around until the order feel
 
 **AI access, if you want it**
 - Ask Claude about the document you have open: feedback on the whole text, a question about a chapter, a comparison of two versions
-- It can only read, and never sees your private notes or the Trash
+- By default it can only read, and it never sees your private notes or the Trash
+- If you allow it separately, it can add new versions of your blocks, marked *AI*: Czech accents in a text typed without them, for example. Your own text is always kept, and one ⌘Z takes the changes back
 - Off by default. Turn it on in Settings ▸ AI Access, then click *Add to Claude Desktop…* once
 - Other AI apps that can start a local MCP server should work too (*Copy Setup*), but only Claude Desktop has been tried
 - What the AI app reads usually goes to the company behind it: to Anthropic with Claude

@@ -228,7 +228,9 @@ final class DocumentStore: Document {
                 store.noteGroup = nil
                 if let focus, state.location(of: focus.blockID) != nil {
                     store.requestFocus(focus)
-                } else if let first = store.navigationOrder.first {
+                } else if focus != nil || store.focusedBlockID.map({ state.location(of: $0) == nil }) == true,
+                          let first = store.navigationOrder.first {
+                    // The focused block is gone. (Nothing focused stays that way.)
                     store.requestFocus(FocusTarget(blockID: first.id, selection: nil))
                 }
             }
@@ -535,6 +537,24 @@ final class DocumentStore: Document {
         let name = creation == .blank ? "New Blank Version" : "Duplicate Version"
         guard perform(name, { $0.newVersion(blockID: blockID, creation: creation, clock: clock) }) != nil else { return }
         requestFocus(FocusTarget(blockID: blockID, selection: nil))
+    }
+
+    /// Adds versions from a connected AI app: one undo step for the whole batch (SPEC §11, AI access).
+    func addAIVersions(_ requests: [AIVersionRequest], onlyDiacritics: Bool) -> [AIVersionOutcome] {
+        let clock = clock
+        var outcomes: [AIVersionOutcome] = []
+        let changed = perform(requests.count == 1 ? "AI Version" : "AI Versions") { document -> Set<UUID>? in
+            outcomes = document.addAIVersions(requests, onlyDiacritics: onlyDiacritics, clock: clock)
+            let ids = outcomes.compactMap { outcome -> UUID? in
+                if case .added(let id, _, _) = outcome { id } else { nil }
+            }
+            return ids.isEmpty ? nil : Set(ids)
+        }
+        // The text under the cursor was replaced: put the cursor at its end, like switching versions.
+        if let changed, let id = focusedBlockID, changed.contains(id), isEditing, !isFindVisible {
+            requestFocus(FocusTarget(blockID: id, selection: nil), reveal: false)
+        }
+        return outcomes
     }
 
     /// Previous (-1) / next (+1) version of the focused block (⌥⌘[ / ⌥⌘]).

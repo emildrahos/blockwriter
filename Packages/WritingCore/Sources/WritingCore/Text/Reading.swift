@@ -49,7 +49,7 @@ extension WritingDocument {
             let text = block.currentVersion.text
             let entry = block.isChapter
                 ? "<chapter id=\"\(id)\">\(text)</chapter>"
-                : "<block id=\"\(id)\" version=\"\(block.currentVersion.number)\" versions=\"\(block.versions.count)\"\(isParked ? " parked=\"true\"" : "")>\n\(text)\n</block>"
+                : "<block id=\"\(id)\" rev=\"\(block.currentVersion.revision)\" version=\"\(block.currentVersion.number)\" versions=\"\(block.versions.count)\"\(block.currentVersion.isAI ? " author=\"ai\"" : "")\(isParked ? " parked=\"true\"" : "")>\n\(text)\n</block>"
             if !parts.isEmpty, length + entry.count > partLength {
                 parts.append("[The document continues. Read the next part with start_at \"\(id)\"\(includeParked ? " and include_parked true" : "").]")
                 return parts.joined(separator: "\n")
@@ -70,7 +70,7 @@ extension WritingDocument {
     public func readingVersions(of shortID: String) throws(ReadingError) -> String {
         guard let block = block(shortID: shortID) else { throw .unknownBlock(shortID) }
         return block.versions.map { version in
-            "<version number=\"\(version.number)\"\(version.id == block.currentVersionID ? " current=\"true\"" : "")>\n\(version.text)\n</version>"
+            "<version number=\"\(version.number)\"\(version.id == block.currentVersionID ? " current=\"true\"" : "")\(version.isAI ? " author=\"ai\"" : "")>\n\(version.text)\n</version>"
         }.joined(separator: "\n")
     }
 }

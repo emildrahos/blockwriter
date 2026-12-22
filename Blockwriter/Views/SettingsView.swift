@@ -251,8 +251,13 @@ struct AISettingsView: View {
             Section {
                 Toggle(isOn: $prefs.allowsAIAccess) {
                     Text("Let AI apps read open documents")
-                    Text("An AI app you connect can read the text and all versions of the blocks, but not change anything. Your private notes and the Trash are left out.")
+                    Text("An AI app you connect can read the text and all versions of the blocks. Your private notes and the Trash are left out.")
                 }
+                Toggle(isOn: $prefs.allowsAIVersions) {
+                    Text("Let AI apps add new versions")
+                    Text("Changes come as new versions of your blocks, marked AI. Your own text stays as the version before, and ⌘Z undoes them. AI apps can't delete, replace or move anything.")
+                }
+                .disabled(!prefs.allowsAIAccess)
                 if case .failed(let reason) = access.status {
                     Label(reason, systemImage: "exclamationmark.triangle")
                 }

@@ -9,17 +9,35 @@ public struct ToolCall: Codable, Sendable, Equatable {
     /// Continue a long document at this block.
     public var startAt: String?
     public var includeParked: Bool?
+    public var versions: [NewVersion]?
+    public var onlyDiacritics: Bool?
 
-    public init(tool: String, document: String? = nil, block: String? = nil, startAt: String? = nil, includeParked: Bool? = nil) {
+    /// A new wording for a block, based on the text with this `rev`.
+    public struct NewVersion: Codable, Sendable, Equatable {
+        public var block: String
+        public var rev: String
+        public var text: String
+
+        public init(block: String, rev: String, text: String) {
+            self.block = block
+            self.rev = rev
+            self.text = text
+        }
+    }
+
+    public init(tool: String, document: String? = nil, block: String? = nil, startAt: String? = nil, includeParked: Bool? = nil,
+                versions: [NewVersion]? = nil, onlyDiacritics: Bool? = nil) {
         self.tool = tool
         self.document = document
         self.block = block
         self.startAt = startAt
         self.includeParked = includeParked
+        self.versions = versions
+        self.onlyDiacritics = onlyDiacritics
     }
 }
 
-/// The app's answer: text for Claude, or a problem in words it can act on.
+/// The app's answer: text for the AI, or a problem in words it can act on.
 public struct ToolReply: Codable, Sendable, Equatable {
     public var text: String
     public var isError: Bool
@@ -30,13 +48,15 @@ public struct ToolReply: Codable, Sendable, Equatable {
     }
 }
 
-/// The tools offered to Claude. Read-only for now (SPEC §11, AI access).
+/// The tools offered to AI apps (SPEC §11, AI access). Nothing replaces or deletes the user's text.
 public enum Tools {
     public static let listDocuments = "list_documents"
     public static let readDocument = "read_document"
     public static let readBlock = "read_block"
 
-    static let names = [listDocuments, readDocument, readBlock]
+    public static let addVersions = "add_versions"
+
+    static let names = [listDocuments, readDocument, readBlock, addVersions]
 
     static var definitions: [[String: Any]] {
         let document: [String: Any] = [
@@ -58,13 +78,32 @@ public enum Tools {
                  "Reads every version of one block, for comparing earlier wordings.",
                  ["document": document,
                   "block": ["type": "string", "description": "Block id from read_document."]], required: ["block"]),
+            tool(addVersions, "Add new versions of blocks",
+                 "Adds a new version, marked as made by AI, to one or more blocks and shows it. The user's text is kept as the previous "
+                    + "version, and they can undo the whole call at once. Use it only when the user asked for changes. "
+                    + "Send only blocks whose text really changes, each with its complete new text. "
+                    + "Keep the Markdown marks (** and *) and everything the user didn't ask to change. "
+                    + "For a long document, send about 20 blocks per call. "
+                    + "The user has to allow this in Blockwriter's settings.",
+                 ["document": document,
+                  "versions": ["type": "array", "minItems": 1, "items": [
+                      "type": "object",
+                      "properties": ["block": ["type": "string", "description": "Block id from read_document."],
+                                     "rev": ["type": "string", "description": "The block's rev as last read. If the text changed since, the change is refused."],
+                                     "text": ["type": "string", "description": "The block's complete new text."]],
+                      "required": ["block", "rev", "text"], "additionalProperties": false] as [String: Any]] as [String: Any],
+                  "only_diacritics": ["type": "boolean",
+                                      "description": "Set to true when only accents are to be added or corrected (e.g. Czech typed without them). "
+                                          + "Blockwriter then refuses any text that differs in more than accents: letters, words, "
+                                          + "punctuation, capitals and spacing must stay exactly the same."]],
+                 required: ["versions"], readOnly: false),
         ]
     }
 
     private static func tool(_ name: String, _ title: String, _ description: String,
-                             _ properties: [String: Any], required: [String] = []) -> [String: Any] {
+                             _ properties: [String: Any], required: [String] = [], readOnly: Bool = true) -> [String: Any] {
         ["name": name, "title": title, "description": description,
          "inputSchema": ["type": "object", "properties": properties, "required": required, "additionalProperties": false] as [String: Any],
-         "annotations": ["title": title, "readOnlyHint": true, "destructiveHint": false, "openWorldHint": false] as [String: Any]]
+         "annotations": ["title": title, "readOnlyHint": readOnly, "destructiveHint": false, "openWorldHint": false] as [String: Any]]
     }
 }

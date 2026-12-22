@@ -276,12 +276,15 @@ struct OutlineRowModel: Equatable {
     var versionCount: Int
     /// Number of the current version, shown as a quiet badge when there are several (SPEC §4).
     var currentNumber: Int
+    /// The current version was added by an AI app.
+    var isAI: Bool
     var label: BlockLabel?
 
     init(_ block: Block, title: String) {
         self.title = title
         versionCount = block.versions.count
         currentNumber = block.currentVersion.number
+        isAI = block.currentVersion.isAI
         label = block.label
     }
 }
@@ -302,7 +305,7 @@ private struct OutlineRow: View, Equatable {
                 .truncationMode(.tail)
             Spacer(minLength: 4)
             if row.versionCount > 1 {
-                Text("v\(row.currentNumber)")
+                Text(row.isAI ? "AI v\(row.currentNumber)" : "v\(row.currentNumber)")
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(Color.inkFaint)
             }

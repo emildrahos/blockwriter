@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WritingCore
 
-@Suite("Reading for Claude")
+@Suite("Reading for AI apps")
 struct ReadingTests {
     let clock = ManualClock()
 
@@ -18,7 +18,7 @@ struct ReadingTests {
         let text = try doc.reading()
         let id = doc.shortID(doc.blocks[1].id)
         #expect(id.count == 8)
-        #expect(text.hasPrefix("<chapter id=\"\(doc.shortID(doc.blocks[0].id))\">One</chapter>\n<block id=\"\(id)\" version=\"1\" versions=\"1\">\nfirst\n</block>"))
+        #expect(text.hasPrefix("<chapter id=\"\(doc.shortID(doc.blocks[0].id))\">One</chapter>\n<block id=\"\(id)\" rev=\"\(doc.blocks[1].currentVersion.revision)\" version=\"1\" versions=\"1\">\nfirst\n</block>"))
         #expect(!text.contains("private note") && !text.contains("set aside") && text.contains("1 parked block not shown"))
         #expect(try doc.reading(includeParked: true).contains("parked=\"true\">\nset aside"))
         #expect(doc.block(shortID: id.uppercased())?.id == doc.blocks[1].id)

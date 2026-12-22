@@ -24,6 +24,8 @@ struct BlockPresentation: Equatable {
     var hasNote = false
     /// A chapter heading (SPEC §11). Never changes for a block.
     var isChapter = false
+    /// The current version was added by an AI app (SPEC §11, AI access).
+    var isAI = false
 
     struct Reference: Equatable {
         var number: Int
@@ -42,6 +44,7 @@ struct BlockPresentation: Equatable {
         }
         label = block.label
         isChapter = block.isChapter
+        isAI = current.isAI
         hasNote = !block.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -298,8 +301,10 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     }
 
     private func applyChrome(_ p: BlockPresentation) {
-        versionControl.update(number: p.versionNumber, count: p.versionCount,
+        let markChanged = versionControl.isAI != p.isAI
+        versionControl.update(number: p.versionNumber, count: p.versionCount, isAI: p.isAI,
                               canStepBack: p.canStepBack, canStepForward: p.canStepForward)
+        if markChanged { updateControls(animated: false) }
         if let reference = p.reference {
             if referenceTextView.string != reference.text {
                 referenceTextView.string = reference.text
@@ -417,9 +422,10 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private func updateControls(animated: Bool = true) {
         let handleAlpha: CGFloat = isHovered ? 1 : 0
-        // The version control also stays visible while the block is focused.
-        let versionAlpha: CGFloat = (isHovered || focusState != .none) ? 1 : 0
-        let chapterAlpha: CGFloat = isShownAlone ? 1 : versionAlpha
+        // The version control also stays visible while the block is focused, and marks AI versions.
+        let isActive = isHovered || focusState != .none
+        let versionAlpha: CGFloat = isActive || presentation.isAI ? 1 : 0
+        let chapterAlpha: CGFloat = isShownAlone || isActive ? 1 : 0
         if animated, window?.isVisible == true {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.15
@@ -642,7 +648,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
 // MARK: - Version control
 
-/// `‹ v2 / 3 ›` in the block's right margin (SPEC §4). The arrows step through
+/// `‹ v2 / 3 ›` in the block's right margin (SPEC §4), `‹ AI v2 / 3 ›` for a version added by an AI app. The arrows step through
 /// versions; the number opens the version menu. Never takes focus. Drawn as one
 /// view (no subviews) so 300 blocks stay cheap to create.
 final class VersionControlView: NSView {
@@ -668,16 +674,19 @@ final class VersionControlView: NSView {
     override var acceptsFirstResponder: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func update(number n: Int, count: Int, canStepBack: Bool, canStepForward: Bool) {
-        title = count > 1 ? "v\(n) / \(count)" : "v\(n)"
+    private(set) var isAI = false
+
+    func update(number n: Int, count: Int, isAI: Bool, canStepBack: Bool, canStepForward: Bool) {
+        self.isAI = isAI
+        title = (isAI ? "AI " : "") + (count > 1 ? "v\(n) / \(count)" : "v\(n)")
         showsArrows = count > 1
         self.canStepBack = canStepBack
         self.canStepForward = canStepForward
         titleWidth = ceil((title as NSString).size(withAttributes: [.font: Self.font]).width) + 6
         let width = titleWidth + (showsArrows ? 2 * Self.arrowWidth : 0)
         setFrameSize(NSSize(width: width, height: Self.height))
-        toolTip = "Versions"
-        setAccessibilityLabel("Version \(n) of \(count)")
+        toolTip = isAI ? "Added by an AI app" : "Versions"
+        setAccessibilityLabel("Version \(n) of \(count)" + (isAI ? ", added by an AI app" : ""))
         needsDisplay = true
     }
 

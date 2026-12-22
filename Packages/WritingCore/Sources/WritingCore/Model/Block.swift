@@ -104,6 +104,8 @@ public struct Version: Codable, Sendable, Equatable, Identifiable {
     public var firstEditedAt: Date?
     public var lastEditedAt: Date?
     public var activeWritingSeconds: Double
+    /// `nil` = written by the user. Omitted when nil: older files and apps read fine.
+    public var author: VersionAuthor?
 
     public init(
         id: UUID = UUID(),
@@ -114,7 +116,8 @@ public struct Version: Codable, Sendable, Equatable, Identifiable {
         createdAt: Date,
         firstEditedAt: Date? = nil,
         lastEditedAt: Date? = nil,
-        activeWritingSeconds: Double = 0
+        activeWritingSeconds: Double = 0,
+        author: VersionAuthor? = nil
     ) {
         self.id = id
         self.number = number
@@ -125,12 +128,21 @@ public struct Version: Codable, Sendable, Equatable, Identifiable {
         self.firstEditedAt = firstEditedAt
         self.lastEditedAt = lastEditedAt
         self.activeWritingSeconds = activeWritingSeconds
+        self.author = author
     }
+
+    public var isAI: Bool { author == .ai }
 
     /// Empty and never typed into: subject to the empty-content rule (SPEC §5.9).
     public var isPristineEmpty: Bool {
         text.isEmpty && firstEditedAt == nil
     }
+}
+
+/// Who made a version, when it wasn't the user (SPEC §11, AI access).
+public enum VersionAuthor: String, Codable, Sendable {
+    /// Added by a connected AI app. Stays when the user edits the version afterwards.
+    case ai
 }
 
 public enum VersionCreation: String, Codable, Sendable {

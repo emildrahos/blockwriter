@@ -33,14 +33,31 @@ struct MCPServerTests {
         #expect(try errorCode(#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"1900-01-01"}}}"#) == -32022)
     }
 
-    @Test func toolsAreReadOnlyAndCallable() throws {
+    @Test func toolsAreCallable() throws {
         let list = try result(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#)
         let tools = try #require(list["tools"] as? [[String: Any]])
-        #expect(tools.compactMap { $0["name"] as? String } == ["list_documents", "read_document", "read_block"])
-        #expect(tools.allSatisfy { ($0["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool == true })
+        #expect(tools.compactMap { $0["name"] as? String } == ["list_documents", "read_document", "read_block", "add_versions"])
+        let changing = tools.filter { ($0["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool != true }
+        #expect(changing.compactMap { $0["name"] as? String } == ["add_versions"])
         let call = try result(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_document","arguments":{"document":"1","start_at":"ab"}}}"#)
         #expect((call["content"] as? [[String: Any]])?.first?["text"] as? String == "read_document 1 ab\nžluťoučký")
         #expect(call["isError"] as? Bool == false)
+    }
+
+    @Test func newVersionsArriveWholeOrNotAtAll() throws {
+        let server = MCPServer(version: "1") { call in
+            ToolReply(call.versions?.map { "\($0.block)|\($0.rev)|\($0.text)" }.joined() ?? "none", isError: call.onlyDiacritics != true)
+        }
+        func call(_ arguments: String) throws -> [String: Any] {
+            let line = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_versions","arguments":\#(arguments)}}"#
+            let reply = try #require(server.reply(to: Data(line.utf8)))
+            return try #require((try JSONSerialization.jsonObject(with: reply) as? [String: Any])?["result"] as? [String: Any])
+        }
+        func text(_ result: [String: Any]) -> String? { (result["content"] as? [[String: Any]])?.first?["text"] as? String }
+        let good = try call(#"{"versions":[{"block":"a","rev":"1","text":"kůň\nb"}],"only_diacritics":true}"#)
+        #expect(text(good) == "a|1|kůň\nb" && good["isError"] as? Bool == false)
+        let bad = try call(#"{"versions":[{"block":"a","rev":"1","text":"x"},{"block":"b","text":"y"}]}"#)
+        #expect(text(bad)?.contains("Nothing was changed") == true && bad["isError"] as? Bool == true)
     }
 
     @Test func mistakesGetErrorsNotSilence() throws {

@@ -4,7 +4,7 @@ import Observation
 import OSLog
 import WritingCore
 
-/// Lets AI apps on this Mac read the open documents (SPEC §11, AI access). Off by default
+/// Lets AI apps on this Mac read the open documents and, if allowed, add versions (SPEC §11, AI access). Off by default
 /// (`Preferences.allowsAIAccess`). While on, listens on a socket in the app's container for
 /// the helper `blockwriter-mcp`, which the AI app starts; nothing listens while off.
 @Observable
@@ -104,6 +104,8 @@ final class AIAccess {
             case Tools.readBlock:
                 guard let block = call.block else { return ToolReply("\"block\" is missing.", isError: true) }
                 return ToolReply(try store.document.readingVersions(of: block))
+            case Tools.addVersions:
+                return addVersions(call, to: store)
             default:
                 return ToolReply("This version of Blockwriter doesn't know the tool \"\(call.tool)\".", isError: true)
             }
@@ -113,6 +115,36 @@ final class AIAccess {
                 return ToolReply("There is no block with id \"\(id)\". It may have been removed: read the document again.", isError: true)
             }
         }
+    }
+
+    private func addVersions(_ call: ToolCall, to store: DocumentStore) -> ToolReply {
+        guard Preferences.shared.allowsAIVersions else {
+            return ToolReply("The user hasn't allowed changes. They can turn on Settings ▸ AI Access ▸ \"Let AI apps add new versions\" in Blockwriter. "
+                             + "Until then, suggest the changes in your answer.", isError: true)
+        }
+        guard !store.isReadOnly else {
+            return ToolReply("This document was made by a newer version of Blockwriter and can't be changed.", isError: true)
+        }
+        guard let versions = call.versions, !versions.isEmpty else { return ToolReply("\"versions\" is empty.", isError: true) }
+        let outcomes = store.addAIVersions(versions.map { AIVersionRequest(block: $0.block, rev: $0.rev, text: $0.text) },
+                                           onlyDiacritics: call.onlyDiacritics ?? false)
+        var added: [String] = [], refused: [String] = []
+        for (request, outcome) in zip(versions, outcomes) {
+            switch outcome {
+            case .added(_, let version, let rev): added.append("\(request.block): version \(version), rev \(rev)")
+            case .unknownBlock: refused.append("\(request.block): there is no such block; read the document again")
+            case .changedSinceRead: refused.append("\(request.block): the text changed since you read it; read it again")
+            case .chapterTitle: refused.append("\(request.block): a chapter title has no versions; tell the user what to change")
+            case .empty: refused.append("\(request.block): the new text is empty")
+            case .sameText: refused.append("\(request.block): the text is the same as now")
+            case .notOnlyDiacritics(let was?, let became?): refused.append("\(request.block): more than accents changed: \"\(was)\" became \"\(became)\"")
+            case .notOnlyDiacritics: refused.append("\(request.block): more than accents changed: words or spacing differ")
+            }
+        }
+        var lines = ["Added \(added.count) of \(versions.count) versions."]
+        lines += added
+        if !refused.isEmpty { lines += ["Not added:"] + refused }
+        return ToolReply(lines.joined(separator: "\n"), isError: added.isEmpty)
     }
 
     // MARK: Connecting

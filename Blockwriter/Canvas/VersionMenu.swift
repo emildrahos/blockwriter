@@ -71,6 +71,7 @@ enum VersionMenu {
 
     static func title(for version: Version, in block: Block) -> String {
         var parts = ["v\(version.number)"]
+        if version.isAI { parts.append("AI") }
         let words = TextStats.wordCount(version.text)
         parts.append(words == 1 ? "1 word" : "\(words) words")
         if let based = version.basedOnVersionID, let base = block.version(id: based) {

@@ -570,8 +570,15 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 
 ### AI access (2026-12-22, user request)
 
-- **Settings ▸ AI Access ▸ "Let AI apps read open documents"**, off by default. While on, connected AI apps on this Mac can read the documents open in Blockwriter, and the footer says "AI can read". Read-only for now; changes are planned (BACKLOG). First called "Claude access"; renamed the same day because any app that can start a local MCP server can use it. Tried with Claude Desktop only.
+- **Settings ▸ AI Access ▸ "Let AI apps read open documents"**, off by default. While on, connected AI apps on this Mac can read the documents open in Blockwriter, and the footer says "AI can read". First called "Claude access"; renamed the same day because any app that can start a local MCP server can use it. Tried with Claude Desktop only.
 - **What the AI app gets:** the list of open documents; a document's chapters and blocks with their current text, unsaved changes included, in parts of about 50,000 characters; all versions of a block; parked blocks only when asked for. Never the private notes or the Trash.
+- **AI versions: "Let AI apps add new versions"**, a separate switch, off by default, only together with reading; the footer then says "AI can add versions". The AI app can add new versions of blocks and nothing else: it can't replace, delete or move anything, or change chapter titles.
+  - An AI version is based on the version the AI read, becomes current, and is marked **AI** (`Version.author = "ai"`, left out for the user's own versions) in the margin (always visible, not only on hover), outline, version menu and inspector. The mark stays when the user edits the version.
+  - The user's text stays as the version before. It shows as the reference while the block is edited and, for AI versions, also while the block is selected (unless references are hidden).
+  - One request = one undo step, however many blocks. Undo with nothing focused no longer starts editing the first block.
+  - Every block is read with a `rev`; a change is refused if the text or the chosen version is different by then. Blocks that can't be changed are skipped and reported, the rest are added.
+  - For adding accents only, the AI app can ask for a strict check: a block where anything besides accents changed is refused.
+  - AI versions don't count as writing: no writing time, no daily words, not in "Written in total", and "Last edit" stays the user's own.
 - **How:** an MCP server. The AI app starts the helper `Blockwriter.app/Contents/Helpers/blockwriter-mcp`, which passes requests to the running app over a Unix socket in the app's sandbox container (only the same macOS user can connect). The app keeps having no network access. Nothing listens while the setting is off.
 - **Connecting other apps:** "Copy Setup" copies the usual `mcpServers` entry with the helper's path.
 - **Connecting Claude:** "Add to Claude Desktop…" opens the bundled extension `Blockwriter.mcpb`. It only holds a script that finds Blockwriter and starts the helper inside it, so app updates need no new extension. Blockwriter should be in the Applications folder.

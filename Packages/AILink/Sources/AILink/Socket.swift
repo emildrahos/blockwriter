@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Unix socket between the helper (which Claude Desktop starts) and the sandboxed app.
+/// The Unix socket between the helper (which the AI app starts) and the sandboxed app.
 /// It lives in the app's container; only the same user gets in. One line of JSON each way
 /// per connection.
 public enum LinkSocket {

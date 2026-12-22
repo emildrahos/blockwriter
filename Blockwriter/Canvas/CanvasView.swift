@@ -192,9 +192,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         ordered.reserveCapacity(state.blocks.count + state.parked.count)
         let shownParked = state.showsParked ? state.parked : []
         for (block, isParked) in state.blocks.map({ ($0, false) }) + shownParked.map({ ($0, true) }) {
-            // By default the reference shows only while the block is being edited (SPEC §11).
+            // By default the reference shows only while the block is being edited (SPEC §11);
+            // for an AI version also while it is selected, to compare it with the user's text.
             let focusedThis = block.id == state.focusedBlockID
-            let shown = state.referenceDisplay.shows(focused: focusedThis, editing: focusedThis && state.isEditing)
+            let shown = state.referenceDisplay.shows(focused: focusedThis, editing: focusedThis && (state.isEditing || block.currentVersion.isAI))
             let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences || !shown)
             let view: BlockView
             if let existing = remaining.removeValue(forKey: block.id) {
