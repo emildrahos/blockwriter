@@ -6,6 +6,29 @@ import Testing
 struct CodingTests {
     let clock = ManualClock(Date(timeIntervalSince1970: 1_800_000_000.123))
 
+    /// Files the app would never write, but which used to crash it.
+    @Test func damagedDocumentsAreRepaired() throws {
+        var doc = sampleDocument()
+        doc.blocks[0].versions = []                                  // no text at all
+        doc.blocks[0].note = "keep me"
+        doc.blocks[1].currentVersionID = UUID()                      // names no version
+        doc.parked[0].id = doc.blocks[1].id                          // the same id twice
+        doc.trash[0].block.versions = []
+        let back = try DocumentCoding.decode(DocumentCoding.encode(doc)).document
+        #expect(back.blocks[0].currentVersion.text == "" && back.prunedForSaving().blocks[0].note == "keep me")
+        #expect(back.blocks[1].currentVersion.text == "Second, rewritten")
+        #expect(back.parked[0].currentVersion.text == "Parked idea")
+        #expect(back.trash[0].block.versions.count == 1)
+        let ids = (back.blocks + back.parked + back.trash.map(\.block)).map(\.id)
+        #expect(Set(ids).count == ids.count && back.blocks[1].id == doc.blocks[1].id)
+        #expect(sampleDocument().repaired().blocks.count == 2)
+    }
+
+    @Test func repairLeavesValidDocumentsAlone() {
+        let doc = sampleDocument()
+        #expect(doc.repaired() == doc)
+    }
+
     func sampleDocument() -> WritingDocument {
         var doc = WritingDocument.new(clock: clock)
         doc.title = "Sample"

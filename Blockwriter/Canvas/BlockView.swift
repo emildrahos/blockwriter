@@ -314,8 +314,8 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private func styleReference() {
         guard hasReferenceView, let storage = referenceTextView.textStorage else { return }
-        MarkdownStyler.apply(style, to: storage, color: Theme.inkFaint,
-                             markerColor: Theme.inkFaint.withAlphaComponent(0.55))
+        MarkdownStyler.restyle(style, storage, color: Theme.inkFaint,
+                               markerColor: Theme.inkFaint.withAlphaComponent(0.55))
     }
 
     func setStyle(_ canvasStyle: TextStyle) {
@@ -323,7 +323,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         guard newStyle != style else { return }
         style = newStyle
         textView.typingAttributes = style.baseAttributes
-        if let storage = textView.textStorage { MarkdownStyler.apply(style, to: storage) }
+        if let storage = textView.textStorage { MarkdownStyler.restyle(style, storage) }
         styleReference()
         if measuredWidth > 0 { measure() }
     }

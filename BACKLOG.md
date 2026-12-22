@@ -22,6 +22,9 @@ Nothing decided yet.
 - **Spell check**, with per-block or per-document language
 - **Typographic quotes** per language (Czech „…“ vs English "…")
 
+### Speed
+- **Very large blocks:** the whole block is restyled and measured on every key, so typing slows down from about 5,000 words in one block (20–30 ms per key; 20,000 words: 85–120 ms). Restyle and measure only the edited paragraph; needs care, it touches cursor handling.
+
 ### Organisation
 - **Named labels, tags, block status**
 - **Library view** across documents
@@ -39,6 +42,7 @@ Nothing yet.
 
 ## Done
 
+- **Review fixes** (2026-12-22): text typed right after a save is always saved, failed saves are shown, damaged files no longer crash, faster typing in long documents and font changes in huge blocks (SPEC §11).
 - **Available shortcuts** in a floating panel in the bottom right corner (⇧⌘K), depending on what you're doing (2026-12-22; SPEC §11).
 - **Floating chapter title** in the left margin and **showing only one chapter** (⌥⌘F) (2026-12-22; SPEC §11, Chapters).
 - **Chapters** (2026-12-22): headings on the page, collapsible outline, read mode, export and import (SPEC §11, Chapters).

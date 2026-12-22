@@ -62,7 +62,7 @@ public enum DocumentCoding {
         if version > WritingDocument.currentSchemaVersion {
             // Best effort: unknown keys are ignored by the decoder.
             do {
-                return DecodedDocument(document: try decoder().decode(WritingDocument.self, from: data),
+                return DecodedDocument(document: try decoder().decode(WritingDocument.self, from: data).repaired(),
                                        newerSchemaVersion: version)
             } catch {
                 throw DocumentCodingError.newerSchemaUnreadable(version)
@@ -70,12 +70,12 @@ public enum DocumentCoding {
         }
 
         if version == WritingDocument.currentSchemaVersion {
-            return DecodedDocument(document: try decoder().decode(WritingDocument.self, from: data))
+            return DecodedDocument(document: try decoder().decode(WritingDocument.self, from: data).repaired())
         }
 
         try Migrations.migrate(&dict, from: version)
         let migrated = try JSONSerialization.data(withJSONObject: dict)
-        return DecodedDocument(document: try decoder().decode(WritingDocument.self, from: migrated))
+        return DecodedDocument(document: try decoder().decode(WritingDocument.self, from: migrated).repaired())
     }
 
     private static func decoder() -> JSONDecoder {

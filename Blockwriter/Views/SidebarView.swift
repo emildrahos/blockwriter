@@ -80,7 +80,7 @@ struct SidebarView: View {
                     .padding(.top, 6)
                 if showsTrash {
                     ForEach(store.document.trash, id: \.block.id) { item in
-                        TrashRow(row: OutlineRowModel(item.block), isHovered: hoveredID == item.block.id) {
+                        TrashRow(row: OutlineRowModel(item.block, title: store.outlineTitle(item.block)), isHovered: hoveredID == item.block.id) {
                             store.restoreFromTrash(item.block.id)
                         }
                         .onHover { inside in hover(item.block.id, inside) }
@@ -125,7 +125,7 @@ struct SidebarView: View {
         let isCollapsed = collapsedChapters.contains(id)
         // A closed chapter stands in for the focused block inside it.
         let holdsFocus = isCollapsed && store.focusedBlockID.map(row.hiddenIDs.contains) == true
-        return ChapterRow(title: row.block.outlineTitle, count: row.chapterCount, label: row.block.label,
+        return ChapterRow(title: store.outlineTitle(row.block), count: row.chapterCount, label: row.block.label,
                           isCollapsed: isCollapsed, isHovered: hoveredID == id,
                           isShownAlone: store.shownChapterID == id, showAlone: { store.toggleShownChapter(id) }) {
             withAnimation(.easeInOut(duration: 0.18)) { _ = collapsedChapters.formSymmetricDifference([id]) }
@@ -140,7 +140,7 @@ struct SidebarView: View {
     }
 
     private func blockRow(_ block: Block, parked: Bool, indented: Bool = false) -> some View {
-        OutlineRow(row: OutlineRowModel(block), isFocused: block.id == store.focusedBlockID)
+        OutlineRow(row: OutlineRowModel(block, title: store.outlineTitle(block)), isFocused: block.id == store.focusedBlockID)
             .padding(.leading, indented ? 14 : 0)
             .opacity(parked && block.id != store.focusedBlockID ? 0.7 : 1)
             .contentShape(Rectangle())
@@ -278,8 +278,8 @@ struct OutlineRowModel: Equatable {
     var currentNumber: Int
     var label: BlockLabel?
 
-    init(_ block: Block) {
-        title = block.outlineTitle
+    init(_ block: Block, title: String) {
+        self.title = title
         versionCount = block.versions.count
         currentNumber = block.currentVersion.number
         label = block.label

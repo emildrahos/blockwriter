@@ -130,6 +130,7 @@ final class DocumentStore: Document {
         document = snapshot.document
         newerSchemaVersion = snapshot.newerSchemaVersion
         typingGroup = nil
+        noteGroup = nil
         focusedBlockID = nil
         lastFocus = nil
         shownChapterID = nil
@@ -137,6 +138,10 @@ final class DocumentStore: Document {
     }
 
     func snapshot(contentType: UTType) async throws -> sending DecodedDocument {
+        // The next edit starts a new undo step: registering it is what marks the document
+        // unsaved again, so typing on into the old step would never be saved.
+        typingGroup = nil
+        noteGroup = nil
         var copy = document.prunedForSaving()
         if let url = fileConfiguration?.fileURL {
             copy.title = url.deletingPathExtension().lastPathComponent
@@ -190,6 +195,7 @@ final class DocumentStore: Document {
                 store.registerTextUndo(blockID: blockID, versionID: versionID, text: current)
                 store.document.restoreText(text, blockID: blockID, versionID: versionID)
                 store.typingGroup = nil
+                store.noteGroup = nil
                 if store.focusedBlockID != blockID {
                     store.requestFocus(FocusTarget(blockID: blockID, selection: nil))
                 }
@@ -207,6 +213,7 @@ final class DocumentStore: Document {
         let focusBefore = currentFocusTarget
         guard let result = body(&document) else { return nil }
         typingGroup = nil
+        noteGroup = nil
         registerSnapshotUndo(document: before, focus: focusBefore, actionName: actionName)
         return result
     }
@@ -218,6 +225,7 @@ final class DocumentStore: Document {
                 store.registerSnapshotUndo(document: store.document, focus: store.currentFocusTarget, actionName: actionName)
                 store.document = state
                 store.typingGroup = nil
+                store.noteGroup = nil
                 if let focus, state.location(of: focus.blockID) != nil {
                     store.requestFocus(focus)
                 } else if let first = store.navigationOrder.first {
@@ -497,6 +505,21 @@ final class DocumentStore: Document {
         return stats
     }
 
+    // MARK: - Outline titles
+
+    /// Titles per block, reused while its text is unchanged: the outline asks for all of them
+    /// on every keystroke.
+    @ObservationIgnored private var titleCache: [UUID: (text: String, title: String)] = [:]
+
+    func outlineTitle(_ block: Block) -> String {
+        let text = block.currentVersion.text
+        if let hit = titleCache[block.id], hit.text == text { return hit.title }
+        let title = block.outlineTitle
+        if titleCache.count > 2 * (document.blocks.count + document.parked.count + document.trash.count) + 64 { titleCache = [:] }
+        titleCache[block.id] = (text, title)
+        return title
+    }
+
     // MARK: - Versions & references (SPEC §5.2, §5.3)
 
     var focusedBlock: Block? { focusedBlockID.flatMap { document.block(id: $0) } }
@@ -651,7 +674,7 @@ final class DocumentStore: Document {
         if !isFindVisible { showFind() }
         let matches = findMatches
         guard !matches.isEmpty else { findCurrent = nil; return }
-        let order = Dictionary(uniqueKeysWithValues: (document.blocks + document.parked).enumerated().map { ($1.id, $0) })
+        let order = Dictionary((document.blocks + document.parked).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         func key(_ m: FindMatch) -> (Int, Int) { (order[m.blockID] ?? 0, m.range.location) }
         let target: FindMatch
         if let current = findCurrent, let i = matches.firstIndex(of: current) {

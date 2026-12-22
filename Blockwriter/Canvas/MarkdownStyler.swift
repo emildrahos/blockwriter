@@ -5,6 +5,16 @@ import WritingCore
 /// the content. Markers are hidden (rendered-only, the default, SPEC §11) or shown in
 /// `inkFaint` when `style.showsMarkers` is on (iA Writer style, SPEC §5.12).
 enum MarkdownStyler {
+    /// Styles text already on screen (a font or theme change). As one edit: otherwise every
+    /// emphasised word invalidates the layout again, which takes seconds in a huge block.
+    /// Not for `willProcessEditing`, which is already inside an edit.
+    static func restyle(_ style: TextStyle, _ storage: NSTextStorage,
+                        color: NSColor = Theme.ink, markerColor: NSColor = Theme.inkFaint) {
+        storage.beginEditing()
+        apply(style, to: storage, color: color, markerColor: markerColor)
+        storage.endEditing()
+    }
+
     static func apply(_ style: TextStyle, to storage: NSTextStorage,
                       color: NSColor = Theme.ink, markerColor: NSColor = Theme.inkFaint) {
         let full = NSRange(location: 0, length: storage.length)

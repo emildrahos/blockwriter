@@ -10,6 +10,8 @@ enum SaveStatus: Equatable {
     case unsaved
     case saving
     case saved(Date)
+    /// The last attempt failed (reason attached); retried until it works.
+    case failed(String)
     case readOnly
 }
 
@@ -25,6 +27,8 @@ final class SaveMonitor {
     private var isSaving = false
     /// After a failed save, wait before trying again.
     private var retryAfter = Date.distantPast
+    /// Why the last save failed, until one succeeds.
+    private var failure: String?
     static let retryDelay: TimeInterval = 10
     private var lastSaved: Date?
     private var timer: Timer?
@@ -60,18 +64,19 @@ final class SaveMonitor {
         guard let document, let store else { return .unknown }
         if store.isReadOnly { return .readOnly }
         guard document.fileURL != nil else { return .notSavedYet }
-        if isSaving { return .saving }
+        if isSaving { return failure.map(SaveStatus.failed) ?? .saving }
         guard document.isDocumentEdited else {
+            failure = nil                                           // saved or reverted by other means (⌘S)
             if let date = document.fileModificationDate, lastSaved.map({ date > $0 }) ?? true { lastSaved = date }
             return lastSaved.map(SaveStatus.saved) ?? .unknown
         }
         if now.timeIntervalSince(store.lastChangeAt) >= Self.idleDelay && now >= retryAfter {
             save(now: now)
-            if isSaving { return .saving }
+            if isSaving { return failure.map(SaveStatus.failed) ?? .saving }
             // Finished at once: report the result (a failure is retried after `retryDelay`).
-            return document.isDocumentEdited ? .unsaved : lastSaved.map(SaveStatus.saved) ?? .unsaved
+            if !document.isDocumentEdited, let lastSaved { return .saved(lastSaved) }
         }
-        return .unsaved
+        return failure.map(SaveStatus.failed) ?? .unsaved
     }
 
     private func save(now: Date) {
@@ -81,10 +86,12 @@ final class SaveMonitor {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.isSaving = false
-                if error == nil {
-                    self.lastSaved = Date()
-                } else {
+                if let error {
+                    self.failure = error.localizedDescription
                     self.retryAfter = now.addingTimeInterval(Self.retryDelay)
+                } else {
+                    self.failure = nil
+                    self.lastSaved = Date()
                 }
                 self.tick(now: Date())
             }

@@ -29,7 +29,7 @@ struct FooterView: View {
                 Spacer(minLength: 12)
                 if let save = FooterText.save(store.saveStatus, now: context.date) {
                     Text(save)
-                        .foregroundStyle(store.saveStatus == .unsaved ? Color.ink : Color.inkSecondary)
+                        .foregroundStyle(FooterText.needsAttention(store.saveStatus) ? Color.ink : Color.inkSecondary)
                         .help(FooterText.saveHelp(store.saveStatus))
                 }
             }
@@ -74,6 +74,7 @@ enum FooterText {
         case .notSavedYet: "Not saved yet · ⌘S"
         case .unsaved: "Unsaved changes"
         case .saving: "Saving…"
+        case .failed: "Couldn't save · ⌘S"
         case .readOnly: "Read-only"
         case .saved(let date):
             Calendar.current.isDate(date, inSameDayAs: now)
@@ -82,10 +83,18 @@ enum FooterText {
         }
     }
 
+    static func needsAttention(_ status: SaveStatus) -> Bool {
+        switch status {
+        case .unsaved, .failed: true
+        default: false
+        }
+    }
+
     static func saveHelp(_ status: SaveStatus) -> String {
         switch status {
         case .notSavedYet: "This document has no file yet. Choose File ▸ Save… (⌘S) to pick where it goes; after that it saves automatically."
         case .unsaved, .saving: "Changes are saved automatically a moment after you stop typing."
+        case .failed(let reason): "\(reason) Blockwriter keeps trying; File ▸ Save (⌘S) shows what you can do."
         case .readOnly: "Written by a newer version of Blockwriter; it can't be saved here."
         default: "Changes are saved automatically."
         }
