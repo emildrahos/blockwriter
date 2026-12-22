@@ -12,7 +12,7 @@ A calm, native Mac writing app for people who think in pieces.
 
 You write in **blocks**, one thought each. Move them around until the order feels right, and rewrite any of them as often as you like: every **version** is kept. The finished text is simply the version showing in each block, read from top to bottom.
 
-**Small and native:** about 5 MB installed (a 2.6 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac unless you let Claude read it (off by default, see below).
+**Small and native:** under 6 MB installed (a 2.8 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac unless you let Claude read it (off by default, see below).
 
 ## Features
 
