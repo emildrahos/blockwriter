@@ -111,6 +111,9 @@ struct WritingCommands: Commands {
             Toggle("Show Markdown Markers", isOn: Binding(
                 get: { Preferences.shared.showsMarkdownMarkers },
                 set: { Preferences.shared.showsMarkdownMarkers = $0 }))
+            Toggle("Show Available Shortcuts", isOn: Binding(
+                get: { Preferences.shared.showsShortcutHints },
+                set: { Preferences.shared.showsShortcutHints = $0 }))
             Divider()
             Picker("Font", selection: Binding<Typeface?>(
                 get: { Preferences.shared.customFontFamily == nil ? Preferences.shared.typeface : nil },

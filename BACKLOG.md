@@ -39,6 +39,7 @@ Nothing yet.
 
 ## Done
 
+- **Available shortcuts** in the bottom right corner, depending on what you're doing (2026-12-22; SPEC §11).
 - **Floating chapter title** in the left margin and **showing only one chapter** (⌥⌘F) (2026-12-22; SPEC §11, Chapters).
 - **Chapters** (2026-12-22): headings on the page, collapsible outline, read mode, export and import (SPEC §11, Chapters).
 - **Backspace deletes the selected block** (2026-12-22), replacing ⇧⌘⌫.

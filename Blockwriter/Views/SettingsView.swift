@@ -126,6 +126,10 @@ struct EditorSettingsView: View {
                 Text("Show Markdown markers")
                 Text("Shows the ** and * around bold and italic text instead of hiding them.")
             }
+            Toggle(isOn: $prefs.showsShortcutHints) {
+                Text("Show available shortcuts")
+                Text("A faint line in the bottom right corner that changes with what you're doing.")
+            }
             Section {
                 Picker(selection: $prefs.referenceDisplay) {
                     ForEach(ReferenceDisplay.allCases) { Text($0.displayName).tag($0) }

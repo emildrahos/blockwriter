@@ -113,6 +113,10 @@ struct DocumentWindow: View {
             if !focusMode {
                 FooterView(store: store)
             }
+            // Also in focus mode, where the footer is hidden.
+            if preferences.showsShortcutHints {
+                ShortcutHintsView(store: store)
+            }
         }
         // Paper runs up under the toolbar, like Notes' page (no white title-bar band).
         .background { Color.paper.ignoresSafeArea() }

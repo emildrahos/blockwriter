@@ -210,6 +210,11 @@ final class Preferences {
         didSet { Self.defaults.set(showsMarkdownMarkers, forKey: "showsMarkdownMarkers") }
     }
 
+    /// The faint line of available shortcuts in the bottom right corner (SPEC §11).
+    var showsShortcutHints: Bool {
+        didSet { Self.defaults.set(showsShortcutHints, forKey: "showsShortcutHints") }
+    }
+
     private init() {
         let defaults = Self.defaults
         typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .sans
@@ -227,6 +232,7 @@ final class Preferences {
         blockWidth = BlockWidth(rawValue: defaults.string(forKey: "blockWidth") ?? "") ?? .medium
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
         showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
+        showsShortcutHints = defaults.object(forKey: "showsShortcutHints") as? Bool ?? true
         referenceDisplay = ReferenceDisplay(rawValue: defaults.string(forKey: "referenceDisplay") ?? "") ?? .whileEditing
         focusDimming = FocusDimming(rawValue: defaults.string(forKey: "focusDimming") ?? "") ?? .medium
         themeFamily = ThemeFamily(rawValue: defaults.string(forKey: "themeFamily") ?? "") ?? .warm
