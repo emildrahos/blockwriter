@@ -191,6 +191,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             let color = range == current ? Theme.findCurrent : Theme.findMatch
             layout.addRenderingAttribute(.backgroundColor, value: color, for: textRange)
         }
+        textView.redrawText()
     }
 
     override var isFlipped: Bool { true }

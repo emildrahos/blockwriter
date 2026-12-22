@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 import WritingCore
 @testable import Blockwriter
@@ -146,6 +147,47 @@ struct WritingToolsTests {
         TestSupport.step(undo) { store.userEditedText("cat", blockID: store.document.blocks[0].id) }
         #expect(store.findMatches.count == 1)
         TestSupport.sync(scroll, store)   // must not crash on stale ranges
+    }
+
+    /// Highlights are rendering attributes, which don't redraw text already on screen.
+    @Test func findHighlightsRedrawTheTextOnScreen() async throws {
+        let (store, _) = try await TestSupport.store(["the cat sat"])
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = scroll
+        window.orderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(250))
+        func canvas(in view: NSView) -> CanvasDocumentView? {
+            (view as? CanvasDocumentView) ?? view.subviews.lazy.compactMap { canvas(in: $0) }.first
+        }
+        let block = try #require(canvas(in: scroll)?.blockViews.first)
+        let before = try onScreen(window)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(try onScreen(window) == before)                 // nothing changes by itself
+        block.setFindHighlights([NSRange(location: 4, length: 3)], current: nil)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(try onScreen(window) != before)
+    }
+
+    /// The window's pixels as the window server shows them. Rendering the views or layers
+    /// ourselves would draw them afresh and hide a missing redraw. (The function is no longer
+    /// in the SDK, but needs no screen access for the app's own windows.)
+    private func onScreen(_ window: NSWindow) throws -> Data {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        let symbol = try #require(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"))
+        let including: UInt32 = 1 << 3, ignoreFraming: UInt32 = 1 << 0
+        let image = unsafeBitCast(symbol, to: Capture.self)(.null, including, UInt32(window.windowNumber), ignoreFraming)
+        return try #require(image?.takeRetainedValue().dataProvider?.data as Data?)
+    }
+
+    /// SwiftUI skips updates between equal colours: the outline kept a deselected row dark.
+    @Test func colourTokensAreDistinct() {
+        let tokens: [Color] = [.paper, .paperRaised, .paperSunken, .ink, .inkSecondary, .inkFaint, .hairline,
+                               .blockFill, .activeBlockFill, .activeBlockStroke, .accent]
+        #expect(Set(tokens).count == tokens.count)
+        #expect(Color.ink == Color.ink)
     }
 
     @Test func textSizeSteps() {

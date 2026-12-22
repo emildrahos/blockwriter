@@ -27,7 +27,15 @@ struct FooterView: View {
                     Text(part)
                 }
                 Spacer(minLength: 12)
-                if let save = FooterText.save(store.saveStatus, now: context.date) {
+                let save = FooterText.save(store.saveStatus, now: context.date)
+                if !Preferences.shared.showsShortcutHints {
+                    Button(FooterText.showShortcuts) { Preferences.shared.showsShortcutHints = true }
+                        .buttonStyle(.plain)
+                        .help("Show the shortcuts available right now")
+                        .fixedSize()
+                    if save != nil { Text(" · ") }
+                }
+                if let save {
                     Text(save)
                         .foregroundStyle(FooterText.needsAttention(store.saveStatus) ? Color.ink : Color.inkSecondary)
                         .help(FooterText.saveHelp(store.saveStatus))
@@ -49,6 +57,9 @@ struct FooterView: View {
 /// Footer and inspector wording, kept in one place.
 @MainActor
 enum FooterText {
+    /// Shown while the shortcuts panel is hidden: how to get it back.
+    static let showShortcuts = "Shortcuts ⇧⌘K"
+
     static func plural(_ n: Int, _ one: String, _ many: String) -> String {
         "\(n.formatted()) \(n == 1 ? one : many)"
     }

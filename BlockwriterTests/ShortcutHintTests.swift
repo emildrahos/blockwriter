@@ -25,10 +25,10 @@ struct ShortcutHintTests {
         #expect(hints(store)["↑ ↓"] == "Select a block" && hints(store)["esc"] == nil)
 
         store.focusDidChange(to: ids[1], editing: false)                  // text block, selected
-        #expect(hints(store)["↩"] == "Edit" && hints(store)["← →"] == "Versions" && hints(store)["⌫"] == "Trash")
+        #expect(hints(store)["↩"] == "Edit" && hints(store)["⌘← →"] == "Versions" && hints(store)["⌘↑ ↓"] == "Move" && hints(store)["⌫"] == "Trash")
         #expect(ShortcutHints.current(store).last == ShortcutHint("esc", "Deselect"))
         store.focusDidChange(to: ids[2], editing: false)                  // only one version
-        #expect(hints(store)["← →"] == nil)
+        #expect(hints(store)["⌘← →"] == nil)
 
         store.focusDidChange(to: ids[1], editing: true)
         #expect(hints(store)["⌘↩"] != nil && hints(store)["⌥⌘[ ]"] == "Versions" && hints(store)["⌫"] == nil)
@@ -46,7 +46,7 @@ struct ShortcutHintTests {
         let ids = store.document.blocks.map(\.id)
         store.focusDidChange(to: ids[0], editing: false)
         store.toggleShownChapter()
-        #expect(hints(store)["⌥⌘F"] == "Whole document" && hints(store)["⇧⌥⌘↑ ↓"] == nil)
+        #expect(hints(store)["⌥⌘F"] == "Whole document" && hints(store)["⌘↑ ↓"] == nil)
         TestSupport.step(undo) { store.toggleFocusMode() }
         #expect(ShortcutHints.current(store).first == ShortcutHint("⇧⌘F", "Leave focus mode"))
         store.showFind()

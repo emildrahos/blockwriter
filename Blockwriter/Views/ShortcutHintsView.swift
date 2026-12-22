@@ -57,8 +57,8 @@ enum ShortcutHints {
 
     private static func selected(_ block: Block, _ store: DocumentStore) -> [ShortcutHint] {
         var hints = [ShortcutHint("↩", "Edit"), ShortcutHint("↑ ↓", "Select")]
-        if block.versions.count > 1 { hints.append(ShortcutHint("← →", "Versions")) }
-        hints.append(ShortcutHint("⇧⌥⌘↑ ↓", "Move"))
+        if block.versions.count > 1 { hints.append(ShortcutHint("⌘← →", "Versions")) }
+        hints.append(ShortcutHint("⌘↑ ↓", "Move"))
         if store.canDuplicateFocusedBlock { hints.append(ShortcutHint("⌘D", "Duplicate")) }
         return hints + [ShortcutHint("⇧⌘P", store.isFocusedBlockParked ? "Unpark" : "Park"), ShortcutHint("⌫", "Trash")]
     }
@@ -68,7 +68,7 @@ enum ShortcutHints {
     private static func selectedTitle(_ store: DocumentStore) -> [ShortcutHint] {
         var hints = [ShortcutHint("↩", "Edit title"), ShortcutHint("↑ ↓", "Select")]
         if store.shownChapterRange == nil {              // a chapter shown alone can't move
-            hints += [ShortcutHint("⇧⌥⌘↑ ↓", "Move chapter"), ShortcutHint("⌥⌘F", "Only this chapter")]
+            hints += [ShortcutHint("⌘↑ ↓", "Move chapter"), ShortcutHint("⌥⌘F", "Only this chapter")]
         }
         return hints + [ShortcutHint("⌫", "Remove title")]
     }

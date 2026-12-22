@@ -520,13 +520,21 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     /// Keys while a block is selected but not being edited.
     override func keyDown(with event: NSEvent) {
         guard let store else { return super.keyDown(with: event) }
-        let plain = event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if modifiers == .command, !store.isReadMode {
+            switch event.keyCode {
+            case 123: return store.switchFocusedVersion(by: -1)        // ⌘←: previous version
+            case 124: return store.switchFocusedVersion(by: 1)         // ⌘→: next version
+            case 126: return store.moveFocusedBlock(by: -1)            // ⌘↑: move up
+            case 125: return store.moveFocusedBlock(by: 1)             // ⌘↓: move down
+            default: break
+            }
+        }
+        let plain = modifiers.isEmpty
         switch (event.keyCode, plain) {
         case (36, true), (76, true): store.enterEditing()             // Return / Enter
         case (126, true): store.focusAdjacentBlock(-1, editing: false) // ↑
         case (125, true): store.focusAdjacentBlock(1, editing: false)  // ↓
-        case (123, true): store.switchFocusedVersion(by: -1)           // ←: previous version
-        case (124, true): store.switchFocusedVersion(by: 1)            // →: next version
         case (51, true):                                               // Backspace: to the Trash
             // One block per key press: holding the key must not empty the document.
             if !event.isARepeat, !store.isReadMode { store.trashFocusedBlock() }

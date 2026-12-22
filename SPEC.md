@@ -344,7 +344,7 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 |---|---|
 | New document | ⌘N |
 | Previous / next block (move focus) | ⌥⌘↑ / ⌥⌘↓ |
-| Move block up / down | ⇧⌥⌘↑ / ⇧⌥⌘↓ |
+| Move block up / down | ⌘↑ / ⌘↓ on a selected block; ⇧⌥⌘↑ / ⇧⌥⌘↓ also while editing |
 | Split block at cursor (or new block at end) | ⌘Return |
 | Merge with next block | ⇧⌘J |
 | Duplicate block | ⌘D |
@@ -352,7 +352,7 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 | Show only this chapter / whole document | ⌥⌘F |
 | New blank version | ⌥⌘N |
 | Duplicate as new version | ⇧⌥⌘N (was ⌥⌘D, see §11) |
-| Previous / next version | ⌥⌘[ / ⌥⌘] |
+| Previous / next version | ⌘← / ⌘→ on a selected block; ⌥⌘[ / ⌥⌘] also while editing |
 | Toggle reference (block) | ⌥⌘R |
 | Hide all references | ⇧⌥⌘R |
 | Park / unpark block | ⇧⌘P (Page Setup/Print removed, see §11) |
@@ -460,7 +460,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Duplicate as new version is ⇧⌥⌘N**, not ⌥⌘D: ⌥⌘D is the system-wide "Hide/Show Dock" and never reaches the app.
 - **⇧⌥⌘V (Paste as Blocks)** takes over the standard Edit ▸ "Paste and Match Style" shortcut. That item is removed, because paste is always plain text anyway.
 - **⇧⌘P (Park)**: the default File ▸ Page Setup… (⇧⌘P) and Print… (⌘P) items are removed. v1 has no printing.
-- **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing, **↑ / ↓** move the block selection without entering editing, and **← / →** switch to the previous / next version of the selected block (user request).
+- **Esc** is taken over from the text view's word completion to mean "leave block editing" (§5.19). **Return** on a selected (not editing) block re-enters editing, **↑ / ↓** move the block selection without entering editing, **⌘← / ⌘→** switch to the previous / next version of the selected block, and **⌘↑ / ⌘↓** move it up / down (user request, 2026-12-22; plain ← / → did the versions before and now do nothing). While editing, these keys keep their usual text meaning.
 - **Backspace** moves the selected (not editing) block to the Trash (user request, 2026-12-22; replaces ⇧⌘⌫). While editing it only deletes text; press Esc first to delete the block. Holding the key deletes one block, not several. The menu item shows no shortcut, because a plain-key menu shortcut would take Backspace away from text fields.
 - **Duplicate Block** (⌘D, Block menu; user request, 2026-12-22) copies the focused block directly below itself, in the same list. The copy starts at v1 with only the current text, plus the label, note and reference setting; the other versions stay with the original. The focus moves to the copy (cursor at the same place when editing). Like split it adds no writing time and no `wordsAdded`, but the copied text counts in the totals. An empty block can't be duplicated.
 - **New Block Below** is in the Block menu without a shortcut (⌘Return at the end of a block does the same).
@@ -568,8 +568,8 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **File format 2** adds the optional `kind`. Documents without chapters are still written as format 1, so older app versions can edit them; ones with chapters open read-only there.
 
 ### Available shortcuts (2026-12-22, user request)
-- A small floating panel in the bottom right corner of the page, for learning the shortcuts: one per line, only those that do something right now. It follows the state: nothing focused, block selected or being edited, chapter title selected or being edited, find open, read mode, one chapter shown, focus mode, read-only. Shortcuts without effect are left out (e.g. ← → with a single version).
-- ⇧⌘K turns it on and off (also View ▸ Show Available Shortcuts and Settings ▸ Editor); app-wide, remembered, on by default. Its last line says how to hide it. It floats over the page, so in a narrow window it can cover text; clicks and scrolling go through it. (It replaced a line below the footer, same day.)
+- A small floating panel in the bottom right corner of the page, for learning the shortcuts: one per line, only those that do something right now. It follows the state: nothing focused, block selected or being edited, chapter title selected or being edited, find open, read mode, one chapter shown, focus mode, read-only. Shortcuts without effect are left out (e.g. ⌘← → with a single version).
+- ⇧⌘K turns it on and off (also View ▸ Show Available Shortcuts and Settings ▸ Editor); app-wide, remembered, on by default. Its last line says how to hide it; while it is hidden, the footer shows "Shortcuts ⇧⌘K" next to the save status (a click shows the panel too). It floats over the page, so in a narrow window it can cover text; clicks and scrolling go through it. (It replaced a line below the footer, same day.)
 - **When a shortcut is added or changed, update `ShortcutHints`.**
 
 ### Writing tools (M5b)

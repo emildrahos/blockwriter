@@ -14,7 +14,7 @@ struct ArrowKeyTests {
     }
 
     /// Key events sent through the application, like real key presses.
-    @Test func leftAndRightSwitchVersionsOfTheSelectedBlock() async throws {
+    @Test func commandArrowsSwitchVersionsAndMoveTheSelectedBlock() async throws {
         let (store, undo) = try await TestSupport.store(["First", "Second", "Third"])
         let id = store.document.blocks[1].id
         TestSupport.step(undo) { store.newVersion(.duplicate, blockID: id) }
@@ -33,9 +33,9 @@ struct ArrowKeyTests {
         try await settle()
         #expect(store.focusedBlockID == id && !store.isEditing && window.firstResponder === canvas)
 
-        func press(_ keyCode: UInt16, _ character: Int) async throws {
+        func press(_ keyCode: UInt16, _ character: Int, command: Bool = false) async throws {
             let text = String(UnicodeScalar(UInt32(character))!)
-            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? [.function, .numericPad, .command] : [.function, .numericPad],
                                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                                       context: nil, characters: text, charactersIgnoringModifiers: text,
                                                       isARepeat: false, keyCode: keyCode))
@@ -46,16 +46,34 @@ struct ArrowKeyTests {
             try await settle()
         }
         func shown() -> String? { canvas.blockViews.first { $0.blockID == id }?.text }
-        try await press(123, NSLeftArrowFunctionKey)
+        try await press(123, NSLeftArrowFunctionKey, command: true)
         #expect(store.document.block(id: id)?.currentVersion.number == 1 && shown() == "Second")
         #expect(store.focusedBlockID == id && !store.isEditing && window.firstResponder === canvas)
-        try await press(124, NSRightArrowFunctionKey)
+        try await press(124, NSRightArrowFunctionKey, command: true)
         #expect(store.document.block(id: id)?.currentVersion.number == 2 && shown() == "Second, rewritten")
         try await press(126, NSUpArrowFunctionKey)
         #expect(store.focusedBlockID == store.document.blocks[0].id)
         try await press(125, NSDownArrowFunctionKey)
         #expect(store.focusedBlockID == id && !store.isEditing)
-        try await press(123, NSLeftArrowFunctionKey)
+        try await press(123, NSLeftArrowFunctionKey, command: true)
         #expect(store.document.block(id: id)?.currentVersion.number == 1 && shown() == "Second")
+
+        // Without ⌘, ← → leave the versions alone.
+        try await press(124, NSRightArrowFunctionKey)
+        #expect(store.document.block(id: id)?.currentVersion.number == 1)
+
+        // ⌘↑ / ⌘↓ move the block, which stays selected.
+        func place() -> Int? { store.document.blocks.firstIndex { $0.id == id } }
+        try await press(126, NSUpArrowFunctionKey, command: true)
+        #expect(place() == 0 && store.focusedBlockID == id && !store.isEditing)
+        try await press(125, NSDownArrowFunctionKey, command: true)
+        try await press(125, NSDownArrowFunctionKey, command: true)
+        #expect(place() == 2 && store.focusedBlockID == id && window.firstResponder === canvas)
+
+        // While editing they stay the text's own shortcuts.
+        store.requestFocus(FocusTarget(blockID: id, selection: NSRange(location: 3, length: 0), editing: true))
+        try await settle()
+        try await press(126, NSUpArrowFunctionKey, command: true)
+        #expect(place() == 2 && store.isEditing && store.selection.location == 0)
     }
 }

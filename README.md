@@ -63,12 +63,13 @@ Press **⇧⌘K** in the app to show or hide a small panel with the shortcuts av
 |---|---|
 | Edit | ↩ |
 | Select another block | ↑ / ↓ |
-| Previous / next version | ← / → |
+| Previous / next version | ⌘← / ⌘→ |
+| Move the block up / down | ⌘↑ / ⌘↓ |
 | Move to the Trash | ⌫ |
 
 | Either way | |
 |---|---|
-| Move the block up / down | ⇧⌥⌘↑ / ⇧⌥⌘↓ |
+| Move the block up / down (also while editing) | ⇧⌥⌘↑ / ⇧⌥⌘↓ |
 | Duplicate / merge with the next block | ⌘D / ⇧⌘J |
 | Park or unpark | ⇧⌘P |
 | New chapter | ⇧⌘↩ |

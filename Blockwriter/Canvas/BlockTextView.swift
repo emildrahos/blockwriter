@@ -83,6 +83,16 @@ final class BlockTextView: NSTextView {
         selectedTextAttributes = [.backgroundColor: Theme.selection]
     }
 
+    /// Redraws the text already on screen. TextKit 2 draws it in private subviews, which
+    /// neither a rendering attribute change nor this view's own `needsDisplay` refreshes.
+    func redrawText() {
+        func mark(_ view: NSView) {
+            view.needsDisplay = true
+            view.subviews.forEach(mark)
+        }
+        mark(self)
+    }
+
     /// Height needed to show all text at the current width.
     func measuredHeight(minimum: CGFloat) -> CGFloat {
         guard let layout = textLayoutManager else { return minimum }

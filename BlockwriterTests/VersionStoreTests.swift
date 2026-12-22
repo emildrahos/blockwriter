@@ -115,7 +115,7 @@ struct VersionCanvasTests {
         #expect(view.frame.height == before)
     }
 
-    @Test func arrowKeysSwitchVersionsOfASelectedBlock() async throws {
+    @Test func commandArrowsSwitchVersionsOfASelectedBlock() async throws {
         let (store, _) = try await TestSupport.store(["One"])
         let id = store.document.blocks[0].id
         let scroll = TestSupport.canvas(for: store)
@@ -127,7 +127,7 @@ struct VersionCanvasTests {
         undo.groupsByEvent = true
         store.focusDidChange(to: id, editing: false)          // Esc
         func press(_ keyCode: UInt16) throws {
-            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
                                                       windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
                                                       isARepeat: false, keyCode: keyCode))
             scroll.canvas.keyDown(with: event)

@@ -148,16 +148,18 @@ extension NSColor {
 /// `NSColor` let SwiftUI keep the colour it had resolved for the previous theme.
 /// Light/dark still resolves dynamically from the environment.
 extension Color {
-    private static func themed(_ pick: @escaping @Sendable (Palette, Bool) -> NSColor) -> Color {
+    /// `token` (the property's name) must be part of the colour's name: named dynamic colours
+    /// with the same name are equal, and SwiftUI skips an update between equal colours.
+    private static func themed(token: String = #function, _ pick: @escaping @Sendable (Palette, Bool) -> NSColor) -> Color {
         let family = Preferences.shared.themeFamily
         let systemAccent = Preferences.shared.usesSystemAccent
-        return Color(nsColor: NSColor(name: "\(family.rawValue)-\(systemAccent)") { appearance in
+        return Color(nsColor: NSColor(name: "\(token)-\(family.rawValue)-\(systemAccent)") { appearance in
             pick(Palette.of(family, dark: Theme.isDark(appearance)), systemAccent)
         })
     }
 
-    private static func themed(_ hex: @escaping @Sendable (Palette) -> UInt32) -> Color {
-        themed { palette, _ in NSColor(hex: hex(palette)) }
+    private static func themed(token: String = #function, _ hex: @escaping @Sendable (Palette) -> UInt32) -> Color {
+        themed(token: token) { palette, _ in NSColor(hex: hex(palette)) }
     }
 
     static var paper: Color { themed { $0.paper } }
