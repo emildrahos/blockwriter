@@ -1,4 +1,10 @@
-# Blockwriter
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icon-dark.png">
+    <img src="docs/icon.png" width="64" height="64" align="center" alt="">
+  </picture>
+  Blockwriter
+</h1>
 
 A calm, native Mac writing app for people who think in pieces.
 
