@@ -18,8 +18,11 @@ XCB       := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'plat
 gen:
 	xcodegen generate --quiet
 
+# The `touch`: incremental builds keep the app folder's old date, and macOS then goes on
+# showing icons it cached for an earlier build.
 build: gen
 	$(XCB) -quiet build
+	touch $(APP)
 
 # All tests: WritingCore package tests + app tests, through xcodebuild.
 test: gen
@@ -38,6 +41,7 @@ run: build
 RELEASE_APP := $(DERIVED)/Build/Products/Release/Blockwriter.app
 release: gen
 	$(XCB) -quiet -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+	touch $(RELEASE_APP)
 	codesign --verify --deep --strict $(RELEASE_APP)
 	rm -f build/Blockwriter*.zip
 	ditto -c -k --keepParent $(RELEASE_APP) build/Blockwriter-$(VERSION)-$(BUILD_NUMBER).zip

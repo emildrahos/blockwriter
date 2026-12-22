@@ -42,6 +42,7 @@ Nothing yet.
 
 ## Done
 
+- **Missing icon after an update** (2026-12-22): built apps kept an old folder date, so macOS showed a wrong cached icon.
 - **New app icon**: a pencil made of three blocks, in moss and paper colours (2026-12-22; SPEC §11).
 - **Opening a document** starts at the top with nothing selected (2026-12-22; SPEC §11).
 - **Window size** (2026-12-22): documents open in a comfortable window that remembers your last size (SPEC §11).

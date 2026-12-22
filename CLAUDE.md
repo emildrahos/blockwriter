@@ -16,7 +16,7 @@ make release   # Release build → build/Blockwriter-<version>-<build>.zip (Appl
 make clean
 ```
 
-App icon: `Blockwriter/Resources/AppIcon.icon` (Icon Composer; edit there or its SVGs in `Assets/`), compiled by actool via `ASSETCATALOG_COMPILER_APPICON_NAME`.
+App icon: `Blockwriter/Resources/AppIcon.icon` (Icon Composer; edit there or its SVGs in `Assets/`), compiled by actool via `ASSETCATALOG_COMPILER_APPICON_NAME`. macOS caches icons by the app folder's date, which incremental builds don't change, so the Makefile `touch`es the built app.
 
 Versioning: `MARKETING_VERSION` in project.yml (by hand); build number = commit count and the commit hash are passed by the Makefile (`AppVersion`, shown in About Blockwriter). Builds from Xcode itself show build 0 / commit "local".
 
