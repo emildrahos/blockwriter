@@ -312,8 +312,8 @@ Secondary (inspector only):
 | `blockFill` | `#F3EDE2` | background of every block |
 | `activeBlockFill` / `activeBlockStroke` | `#FFFFFF` / `#E2D8C7` | block holding the cursor: background and outline |
 | `ink` | `#2A2723` | body text |
-| `inkSecondary` | `#6F675C` | UI labels, footer |
-| `inkFaint` | `#A39A8C` | Markdown markers, reference text, timestamps |
+| `inkSecondary` | `#6F675C` | UI labels, footer, reference text |
+| `inkFaint` | `#A39A8C` | Markdown markers, timestamps |
 | `hairline` | `#E8E0D2` | dividers, reference separator |
 | `accent` | `#B0703F` | current-version marker, selection accent (muted terracotta) |
 | `selection` | `#EBDCC6` | text selection background |
@@ -522,6 +522,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - A block that loses focus drops its text selection (the cursor position is kept), so no grey selection lingers (user request).
 - **Opening a document** with text starts at the top with no block selected; ↓ selects the first block. A new, empty document has the cursor in its block (user request, 2026-12-22; before, the cursor went to the end of the last block).
 - **Clicking outside every block** (empty canvas or the margins beside a block) removes the focus: no block is edited or selected (user request). Clicking a block's padding edits that block with the cursor at the end. With no focus, ↑ / ↓ first select the block that was focused last and scroll to it (user request, 2026-12-22); if it is gone, the block now in its place; if nothing was focused yet, the first / last block.
+- **The reference text is readable** (issue #1, 2026-12-22): it uses `inkSecondary` instead of `inkFaint`, at least 4.5:1 (WCAG AA) on the block in all four themes and still quieter than the current text. The line through removed words is in `ink`, so it stands out from them. A test checks the contrast.
 - **The reference is shown only while its block is being edited** (cursor in the block; user request). Other blocks, and a block selected with Esc, never show their reference. The per-block and global toggles still apply on top.
 - Reference toggles, pins and "Hide all references" are undo steps (that is also what marks the document for saving); they do not change edit dates.
 - **Toolbar** additionally has a Versions menu (new blank, duplicate, previous, next) and an Inspector toggle. The inspector is hidden by default in each new window.

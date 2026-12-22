@@ -342,13 +342,14 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private func styleReference() {
         guard hasReferenceView, let storage = referenceTextView.textStorage else { return }
-        MarkdownStyler.restyle(style, storage, color: Theme.inkFaint,
+        // Quieter than the text above, but readable: at least 4.5:1 in every theme (SPEC §11).
+        MarkdownStyler.restyle(style, storage, color: Theme.inkSecondary,
                                markerColor: Theme.inkFaint.withAlphaComponent(0.55))
         // In the text itself: restyling clears it, and it changes no measurements.
         storage.beginEditing()
         storage.removeAttribute(.strikethroughStyle, range: NSRange(location: 0, length: storage.length))
         for range in removedWords where NSMaxRange(range) <= storage.length {
-            storage.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: Theme.inkSecondary], range: range)
+            storage.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: Theme.ink], range: range)
         }
         storage.endEditing()
     }

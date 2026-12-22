@@ -42,6 +42,7 @@ Nothing yet.
 
 ## Done
 
+- **Readable previous version** (2026-12-22, issue #1): darker reference text, at least 4.5:1 contrast in every theme (SPEC §11).
 - **AI apps can add new blocks**, marked AI, kept or rejected like AI versions (2026-12-22; SPEC §11, AI access).
 - **Review of AI versions:** ✓ and ✕ in the margin keep or reject each, new words are marked, removed ones crossed out (2026-12-22; SPEC §11, AI access).
 - **Versions of chapter titles**, also for AI apps, and **AI apps see the selected block** and the text marked in it (2026-12-22; SPEC §11).

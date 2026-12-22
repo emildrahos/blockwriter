@@ -110,6 +110,45 @@ struct ReviewTests {
         #expect(highlighted(view.textView).isEmpty && crossedOut(view.referenceTextView).isEmpty)
     }
 
+    /// The previous version is readable (WCAG AA) in every theme, yet quieter than the
+    /// text; the line through removed words stands out from them.
+    @Test func referenceContrast() async throws {
+        let (store, _, ids) = try await store()
+        let scroll = TestSupport.canvas(for: store)
+        store.focusDidChange(to: ids[3], editing: true)
+        TestSupport.sync(scroll, store)
+        let view = scroll.canvas.blockViews[3]
+        let attributes = try #require(view.referenceTextView.textStorage).attributes(at: 0, effectiveRange: nil)
+        let reference = try #require(attributes[.foregroundColor] as? NSColor)
+        let line = try #require(attributes[.strikethroughColor] as? NSColor)
+
+        let saved = Theme.family
+        defer { Theme.family = saved }
+        for family in [ThemeFamily.warm, .neutral] {
+            for name in [NSAppearance.Name.aqua, .darkAqua] {
+                Theme.family = family
+                try #require(NSAppearance(named: name)).performAsCurrentDrawingAppearance {
+                    for fill in [Theme.activeBlockFill, Theme.blockFill] {
+                        let contrast = Self.contrast(reference, fill)
+                        #expect(contrast >= 4.5, "\(family) \(name.rawValue)")
+                        #expect(contrast < Self.contrast(Theme.ink, fill) && contrast < Self.contrast(line, fill))
+                    }
+                }
+            }
+        }
+    }
+
+    /// WCAG contrast ratio, in the current drawing appearance.
+    private static func contrast(_ a: NSColor, _ b: NSColor) -> Double {
+        func luminance(_ color: NSColor) -> Double {
+            guard let c = color.usingColorSpace(.sRGB) else { return .nan }
+            func linear(_ v: CGFloat) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
+        }
+        let (x, y) = (luminance(a), luminance(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
     @Test func newBlocks() async throws {
         let (store, undo) = try await TestSupport.store(["a", "b"])
         let a = store.document.blocks[0].id
@@ -181,5 +220,17 @@ struct ReviewTests {
         host.cacheDisplay(in: host.bounds, to: rep)
         try #require(rep.representation(using: .png, properties: [:]))
             .write(to: FileManager.default.temporaryDirectory.appendingPathComponent("review.png"))
+
+        let prefs = Preferences.shared, saved = prefs.themeFamily
+        defer { prefs.themeFamily = saved }
+        for (family, dark) in [(ThemeFamily.warm, false), (.warm, true), (.neutral, false), (.neutral, true)] {
+            prefs.themeFamily = family
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            try await Task.sleep(for: .milliseconds(300))
+            let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try #require(rep.representation(using: .png, properties: [:])).write(to: FileManager.default.temporaryDirectory
+                .appendingPathComponent("reference-\(family)-\(dark ? "dark" : "light").png"))
+        }
     }
 }
