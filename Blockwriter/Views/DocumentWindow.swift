@@ -182,7 +182,7 @@ struct DocumentWindow: View {
 private struct VersionToolbarMenu: View {
     let store: DocumentStore
 
-    private var block: Block? { store.isReadOnly || store.isFocusedBlockChapter ? nil : store.focusedBlock }
+    private var block: Block? { store.isReadOnly ? nil : store.focusedBlock }
 
     var body: some View {
         Menu {

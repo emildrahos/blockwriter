@@ -45,6 +45,8 @@ Nothing yet.
 
 ## Done
 
+- **Versions of chapter titles**, also for AI apps, and **AI apps see the selected block** and the text marked in it (2026-12-22; SPEC §11).
+- **No stray cursor on opening** (2026-12-22): when a file loaded late, the cursor could stay in the empty placeholder block.
 - **AI versions:** a connected AI app can add new versions of blocks, marked AI, with the user's text kept; its own setting, off by default (2026-12-22; SPEC §11).
 - **AI access:** Claude Desktop, or another app with local MCP servers, can read open documents; off by default (2026-12-22; SPEC §11).
 - **Missing icon after an update** (2026-12-22): built apps kept an old folder date, so macOS showed a wrong cached icon.

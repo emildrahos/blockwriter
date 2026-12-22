@@ -64,11 +64,11 @@ struct ChapterStoreTests {
         #expect(view.text == "One and two three")
     }
 
-    @Test func headingsLookDifferentAndHaveNoVersions() async throws {
-        let (store, _) = try await store(["a", "## One", "b"])
+    @Test func headingsLookDifferentAndHaveVersions() async throws {
+        let (store, undo) = try await store(["a", "## One", "b"])
         let scroll = TestSupport.canvas(for: store)
         let views = scroll.canvas.blockViews
-        #expect(views[1].isChapter && views[1].versionControl.isHidden && !views[0].versionControl.isHidden)
+        #expect(views[1].isChapter && !views[1].versionControl.isHidden)
         #expect(views[1].style.font.pointSize > views[0].style.font.pointSize)
         #expect(views[1].textView.frame.width == views[0].textView.frame.width)
         #expect(views[1].frame.minY - views[0].frame.maxY > views[2].frame.minY - views[1].frame.maxY)
@@ -77,10 +77,19 @@ struct ChapterStoreTests {
         #expect(!store.canDuplicateFocusedBlock && !store.canMergeWithNext && !store.canMergeWithPrevious)
         store.focusDidChange(to: store.document.blocks[0].id, editing: false)
         #expect(!store.canMergeWithNext)                                  // a heading is next
-        store.newVersion(.duplicate, blockID: store.document.blocks[1].id)
-        store.focusDidChange(to: store.document.blocks[1].id, editing: false)
+        let title = store.document.blocks[1].id
+        store.focusDidChange(to: title, editing: true)
+        TestSupport.step(undo) { store.newVersion(.duplicate) }
+        TestSupport.step(undo) { store.userEditedText("Uno", blockID: title) }
+        TestSupport.sync(scroll, store)
+        #expect(views[1].text == "Uno" && views[1].versionControl.title == "v2 / 2")
+        #expect(views[1].presentation.reference?.text == "One")
+        // The eye button and the version control don't overlap.
+        let button = try #require(views[1].chapterButton)
+        #expect(button.frame.maxX <= views[1].versionControl.frame.minX)
+        store.focusDidChange(to: title, editing: false)
         store.toggleParkFocusedBlock()
-        #expect(store.document.blocks[1].versions.count == 1 && store.document.parked.isEmpty)
+        #expect(store.document.parked.isEmpty)
     }
 
     @Test func draggedChaptersLandBetweenChapters() async throws {
@@ -300,7 +309,10 @@ struct ChapterStoreTests {
             "## By noon the fog had lifted", "The bay was empty.",
         ])
         TestSupport.step(undo) { store.focusDidChange(to: nil, editing: false); store.newChapter() }
-        store.focusDidChange(to: store.document.blocks[1].id, editing: false)
+        let title = store.document.blocks[1].id
+        TestSupport.step(undo) { store.newVersion(.duplicate, blockID: title) }
+        TestSupport.step(undo) { store.userEditedText("The harbour at dawn", blockID: title) }
+        store.focusDidChange(to: title, editing: true)
         store.showsInspector = true
         for (name, read) in [("chapters", false), ("chapters-read", true)] {
             if read { store.toggleReadMode() }

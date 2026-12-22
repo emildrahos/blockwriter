@@ -36,7 +36,7 @@ struct MCPServerTests {
     @Test func toolsAreCallable() throws {
         let list = try result(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#)
         let tools = try #require(list["tools"] as? [[String: Any]])
-        #expect(tools.compactMap { $0["name"] as? String } == ["list_documents", "read_document", "read_block", "add_versions"])
+        #expect(tools.compactMap { $0["name"] as? String } == ["list_documents", "read_document", "read_selection", "read_block", "add_versions"])
         let changing = tools.filter { ($0["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool != true }
         #expect(changing.compactMap { $0["name"] as? String } == ["add_versions"])
         let call = try result(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_document","arguments":{"document":"1","start_at":"ab"}}}"#)

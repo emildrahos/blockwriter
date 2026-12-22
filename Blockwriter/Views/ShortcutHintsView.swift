@@ -29,7 +29,7 @@ enum ShortcutHints {
         var wayOut: ShortcutHint?
         if let block = store.focusedBlock {
             hints = block.isChapter
-                ? (store.isEditing ? editingTitle : selectedTitle(store))
+                ? (store.isEditing ? editingTitle(block) : selectedTitle(block, store))
                 : (store.isEditing ? editing(block) : selected(block, store))
             wayOut = ShortcutHint("esc", store.isEditing ? "Stop editing" : "Deselect")
         } else {
@@ -63,10 +63,16 @@ enum ShortcutHints {
         return hints + [ShortcutHint("⇧⌘P", store.isFocusedBlockParked ? "Unpark" : "Park"), ShortcutHint("⌫", "Trash")]
     }
 
-    private static let editingTitle = [ShortcutHint("↩", "Go to the text"), ShortcutHint("⌥⌘↑ ↓", "Other block")]
+    private static func editingTitle(_ block: Block) -> [ShortcutHint] {
+        var hints = [ShortcutHint("↩", "Go to the text")]
+        if !block.currentVersion.isPristineEmpty { hints.append(ShortcutHint("⌥⌘N", "New version")) }
+        if block.versions.count > 1 { hints.append(ShortcutHint("⌥⌘[ ]", "Versions")) }
+        return hints + [ShortcutHint("⌥⌘↑ ↓", "Other block")]
+    }
 
-    private static func selectedTitle(_ store: DocumentStore) -> [ShortcutHint] {
+    private static func selectedTitle(_ block: Block, _ store: DocumentStore) -> [ShortcutHint] {
         var hints = [ShortcutHint("↩", "Edit title"), ShortcutHint("↑ ↓", "Select")]
+        if block.versions.count > 1 { hints.append(ShortcutHint("⌘← →", "Versions")) }
         if store.shownChapterRange == nil {              // a chapter shown alone can't move
             hints += [ShortcutHint("⌘↑ ↓", "Move chapter"), ShortcutHint("⌥⌘F", "Only this chapter")]
         }

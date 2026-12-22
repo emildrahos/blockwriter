@@ -73,7 +73,7 @@ struct ChapterTests {
         #expect(doc.chapterHeading(at: 2)?.chapterTitle == "One")
     }
 
-    @Test func headingsAreNotParkedMergedDuplicatedOrVersioned() {
+    @Test func headingsAreNotParkedMergedOrDuplicated() {
         var doc = document(["a", "# One", "b"])
         let before = doc
         let heading = doc.blocks[1].id
@@ -82,8 +82,7 @@ struct ChapterTests {
         let previous = doc.mergeWithPrevious(blockID: heading, clock: clock)
         let intoHeading = doc.mergeWithNext(blockID: doc.blocks[0].id, clock: clock)
         let copy = doc.duplicateBlock(blockID: heading, clock: clock)
-        let version = doc.newVersion(blockID: heading, creation: .duplicate, clock: clock)
-        #expect(!parked && next == nil && previous == nil && intoHeading == nil && copy == nil && version == nil)
+        #expect(!parked && next == nil && previous == nil && intoHeading == nil && copy == nil)
         #expect(doc == before)
     }
 
@@ -102,6 +101,21 @@ struct ChapterTests {
         _ = doc.split(blockID: doc.blocks[0].id, at: 3, clock: clock)
         #expect(doc.texts == ["One", "and more"])
         #expect(doc.blocks.map(\.isChapter) == [true, false])
+    }
+
+    @Test func titlesHaveVersions() throws {
+        var doc = document(["# One", "text"])
+        let id = doc.blocks[0].id
+        #expect(doc.newVersion(blockID: id, creation: .blank, clock: clock) != nil)
+        doc.setCurrentText("Other title", blockID: id, clock: clock)
+        #expect(doc.blocks[0].isChapter && doc.blocks[0].versions.map(\.text) == ["One", "Other title"])
+        #expect(doc.finalCopyMarkdown.hasPrefix("## Other title"))
+        #expect(DocumentStatistics(doc).versionCount == 1)                  // text blocks only
+        #expect(try DocumentCoding.decode(DocumentCoding.encode(doc)).document.blocks[0].versions.count == 2)
+        #expect(doc.switchVersion(blockID: id, by: -1, clock: clock) && doc.blocks[0].chapterTitle == "One")
+        // Left blank, a new version goes away again; the title stays.
+        #expect(doc.newVersion(blockID: id, creation: .blank, clock: clock) != nil)
+        #expect(doc.prunedForSaving().blocks[0].versions.count == 2 && doc.prunedForSaving().blocks[0].chapterTitle == "One")
     }
 
     @Test func exportAndStatistics() {

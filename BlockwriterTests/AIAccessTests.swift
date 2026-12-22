@@ -98,6 +98,15 @@ struct AIAccessTests {
         store.undoManager?.redo()
         #expect(store.document.blocks[1].currentVersion.isAI)
 
+        // Where the user is.
+        #expect(try #require(await ask(ToolCall(tool: Tools.readSelection), path)).text.contains("No block is selected"))
+        store.focusDidChange(to: store.document.blocks[2].id, editing: true)
+        store.selection = NSRange(location: 5, length: 8)
+        let here = try #require(await ask(ToolCall(tool: Tools.readSelection), path))
+        #expect(!here.isError && here.text.contains("In the chapter \"Uvod\"") && here.text.contains("<marked_text>ďábelské</marked_text>"), "\(here.text)")
+        store.focusDidChange(to: store.document.blocks[0].id, editing: false)
+        #expect(try #require(await ask(ToolCall(tool: Tools.readDocument), path)).text.contains(/<chapter [^>]*focus="selected">Uvod/))
+
         // The user edits; what the AI read before no longer counts.
         let again = try #require(await ask(corrected, path))
         #expect(again.isError && again.text.contains("changed since you read it"))

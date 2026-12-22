@@ -91,6 +91,8 @@ final class AIAccess {
                 return ToolReply("There is no open document with id \"\(wanted)\". Open documents:\n\(list)", isError: true)
             }
             store = found.store
+        } else if call.tool == Tools.readSelection {
+            store = documents[0].store                          // "this block" is in the window in front
         } else {
             guard documents.count == 1 else {
                 return ToolReply("Several documents are open. Say which one with \"document\":\n\(list)", isError: true)
@@ -100,7 +102,12 @@ final class AIAccess {
         do throws(WritingDocument.ReadingError) {
             switch call.tool {
             case Tools.readDocument:
-                return ToolReply("Title: \(store.title)\n" + (try store.document.reading(startAt: call.startAt, includeParked: call.includeParked ?? false)))
+                return ToolReply("Title: \(store.title)\n" + (try store.document.reading(startAt: call.startAt, includeParked: call.includeParked ?? false, focus: store.readingFocus)))
+            case Tools.readSelection:
+                guard let focus = store.readingFocus, let text = store.document.readingFocus(focus) else {
+                    return ToolReply("Title: \(store.title)\nNo block is selected. Ask the user to click the one they mean.")
+                }
+                return ToolReply("Title: \(store.title)\n" + text)
             case Tools.readBlock:
                 guard let block = call.block else { return ToolReply("\"block\" is missing.", isError: true) }
                 return ToolReply(try store.document.readingVersions(of: block))
@@ -134,7 +141,6 @@ final class AIAccess {
             case .added(_, let version, let rev): added.append("\(request.block): version \(version), rev \(rev)")
             case .unknownBlock: refused.append("\(request.block): there is no such block; read the document again")
             case .changedSinceRead: refused.append("\(request.block): the text changed since you read it; read it again")
-            case .chapterTitle: refused.append("\(request.block): a chapter title has no versions; tell the user what to change")
             case .empty: refused.append("\(request.block): the new text is empty")
             case .sameText: refused.append("\(request.block): the text is the same as now")
             case .notOnlyDiacritics(let was?, let became?): refused.append("\(request.block): more than accents changed: \"\(was)\" became \"\(became)\"")

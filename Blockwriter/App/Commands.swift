@@ -229,7 +229,7 @@ struct WritingCommands: Commands {
     }
 
     private var canCreateVersion: Bool {
-        canEditFocused && !isChapter && store?.focusedBlock?.currentVersion.isPristineEmpty == false
+        canEditFocused && store?.focusedBlock?.currentVersion.isPristineEmpty == false
     }
 
     private var isChapter: Bool { store?.isFocusedBlockChapter == true }

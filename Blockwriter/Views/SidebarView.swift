@@ -125,7 +125,9 @@ struct SidebarView: View {
         let isCollapsed = collapsedChapters.contains(id)
         // A closed chapter stands in for the focused block inside it.
         let holdsFocus = isCollapsed && store.focusedBlockID.map(row.hiddenIDs.contains) == true
+        let version = row.block.currentVersion
         return ChapterRow(title: store.outlineTitle(row.block), count: row.chapterCount, label: row.block.label,
+                          version: row.block.versions.count > 1 ? (version.isAI ? "AI v" : "v") + "\(version.number)" : nil,
                           isCollapsed: isCollapsed, isHovered: hoveredID == id,
                           isShownAlone: store.shownChapterID == id, showAlone: { store.toggleShownChapter(id) }) {
             withAnimation(.easeInOut(duration: 0.18)) { _ = collapsedChapters.formSymmetricDifference([id]) }
@@ -226,6 +228,8 @@ private struct ChapterRow: View {
     let title: String
     let count: Int
     let label: BlockLabel?
+    /// The title's current version, when it has several.
+    let version: String?
     let isCollapsed: Bool
     let isHovered: Bool
     let isShownAlone: Bool
@@ -262,6 +266,12 @@ private struct ChapterRow: View {
                 }
                 .buttonStyle(.plain)
                 .help(isShownAlone ? "Show the whole document (⌥⌘F)" : "Show only this chapter (⌥⌘F)")
+            }
+            if let version {
+                Text(version)
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(Color.inkFaint)
+                    .help("Version of the title")
             }
             Text("\(count)")
                 .font(.system(size: 11).monospacedDigit())

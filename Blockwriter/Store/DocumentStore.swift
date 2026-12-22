@@ -543,6 +543,11 @@ final class DocumentStore: Document {
         requestFocus(FocusTarget(blockID: blockID, selection: nil))
     }
 
+    /// Where the user is, for connected AI apps.
+    var readingFocus: WritingDocument.ReadingFocus? {
+        focusedBlockID.map { .init(blockID: $0, isEditing: isEditing, selection: isEditing ? selection : nil) }
+    }
+
     /// Adds versions from a connected AI app: one undo step for the whole batch (SPEC §11, AI access).
     func addAIVersions(_ requests: [AIVersionRequest], onlyDiacritics: Bool) -> [AIVersionOutcome] {
         let clock = clock

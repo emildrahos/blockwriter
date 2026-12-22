@@ -251,7 +251,7 @@ struct AISettingsView: View {
             Section {
                 Toggle(isOn: $prefs.allowsAIAccess) {
                     Text("Let AI apps read open documents")
-                    Text("An AI app you connect can read the text and all versions of the blocks. Your private notes and the Trash are left out.")
+                    Text("An AI app you connect can read the text and all versions of the blocks, and see which block is selected. Your private notes and the Trash are left out.")
                 }
                 Toggle(isOn: $prefs.allowsAIVersions) {
                     Text("Let AI apps add new versions")

@@ -242,7 +242,6 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             guard let self else { return nil }
             return self.delegate?.blockVersionMenu(self)
         }
-        versionControl.isHidden = presentation.isChapter        // titles have no versions
         addSubview(versionControl)
         applyChrome(presentation)
 
@@ -393,7 +392,8 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         let areaMaxX = Self.gutter + 2 * Self.horizontalPadding + measuredWidth
         versionControl.frame = NSRect(x: areaMaxX + 6, y: lineMid - controlSize.height / 2,
                                       width: min(controlSize.width, Self.trailingGutter - 6), height: controlSize.height)
-        chapterButton?.frame = NSRect(x: areaMaxX + 6, y: lineMid - 11, width: 24, height: 22)
+        // In the padding right of the title; the margin belongs to the versions.
+        chapterButton?.frame = NSRect(x: areaMaxX - 24, y: lineMid - 11, width: 24, height: 22)
     }
 
     /// The tinted block area (between the two gutters).

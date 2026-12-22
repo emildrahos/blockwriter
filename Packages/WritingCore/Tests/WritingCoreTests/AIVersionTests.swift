@@ -55,10 +55,20 @@ struct AIVersionTests {
     @Test func refusesWhatMakesNoSense() {
         var doc = document()
         let before = doc
-        let requests = [request(doc, 0, "Jiná kapitola"), request(doc, 1, " \n"), request(doc, 1, "Prilis zlutoucky kun"),
+        let requests = [request(doc, 0, "\nKapitola "), request(doc, 0, "\n"), request(doc, 1, " \n"), request(doc, 1, "Prilis zlutoucky kun"),
                         AIVersionRequest(block: "nope", rev: "", text: "x")]
-        #expect(doc.addAIVersions(requests, onlyDiacritics: false, clock: clock) == [.chapterTitle, .empty, .sameText, .unknownBlock])
+        #expect(doc.addAIVersions(requests, onlyDiacritics: false, clock: clock) == [.sameText, .empty, .empty, .sameText, .unknownBlock])
         #expect(doc == before)
+    }
+
+    @Test func chapterTitlesGetVersionsOnOneLine() {
+        var doc = document()
+        let request = request(doc, 0, "Jiná\nkapitola\n")
+        let outcomes = doc.addAIVersions([request], onlyDiacritics: false, clock: clock)
+        let title = doc.blocks[0]
+        #expect(outcomes == [.added(blockID: title.id, version: 2, rev: title.currentVersion.revision)])
+        #expect(title.isChapter && title.currentVersion.text == "Jiná kapitola" && title.currentVersion.isAI)
+        #expect(doc.finalCopyMarkdown.hasPrefix("## Jiná kapitola\n"))
     }
 
     @Test func onlyDiacriticsMeansOnlyDiacritics() {

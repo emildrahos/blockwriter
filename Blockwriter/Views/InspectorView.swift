@@ -17,9 +17,8 @@ struct InspectorView: View {
                 if let block = store.focusedBlock {
                     if block.isChapter {
                         ChapterSection(store: store, block: block)
-                    } else {
-                        BlockVersionsSection(store: store, block: block)
                     }
+                    BlockVersionsSection(store: store, block: block)
                     Divider().padding(.vertical, 4)
                     BlockMetaSection(store: store, block: block)
                 } else {
@@ -41,7 +40,7 @@ struct InspectorView: View {
     }
 }
 
-/// A chapter's title and size, in place of the versions.
+/// A chapter's title and size, above the title's versions.
 private struct ChapterSection: View {
     let store: DocumentStore
     let block: Block

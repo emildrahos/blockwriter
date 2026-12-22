@@ -2,15 +2,17 @@ import Foundation
 
 // Chapters (SPEC §11). A chapter heading is a block with `kind == .chapter` in the active
 // list; its chapter is every block below it up to the next heading. Blocks above the first
-// heading belong to no chapter. Headings are never parked, merged, duplicated or versioned.
+// heading belong to no chapter. Headings have versions like any block, but are never parked,
+// merged or duplicated.
 
 extension Block {
     public var isChapter: Bool { kind == .chapter }
 
     /// The heading's title on one line, trimmed (Markdown markers kept).
-    public var chapterTitle: String {
-        currentVersion.text.split(whereSeparator: \.isNewline).joined(separator: " ")
-            .trimmingCharacters(in: .whitespaces)
+    public var chapterTitle: String { Self.titleLine(currentVersion.text) }
+
+    static func titleLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     }
 
     /// A heading whose title counts as written now; an empty title is a pristine heading.

@@ -18,10 +18,31 @@ struct ReadingTests {
         let text = try doc.reading()
         let id = doc.shortID(doc.blocks[1].id)
         #expect(id.count == 8)
-        #expect(text.hasPrefix("<chapter id=\"\(doc.shortID(doc.blocks[0].id))\">One</chapter>\n<block id=\"\(id)\" rev=\"\(doc.blocks[1].currentVersion.revision)\" version=\"1\" versions=\"1\">\nfirst\n</block>"))
+        #expect(text.hasPrefix("<chapter id=\"\(doc.shortID(doc.blocks[0].id))\" rev=\"\(doc.blocks[0].currentVersion.revision)\" version=\"1\" versions=\"1\">One</chapter>\n<block id=\"\(id)\" rev=\"\(doc.blocks[1].currentVersion.revision)\" version=\"1\" versions=\"1\">\nfirst\n</block>"))
         #expect(!text.contains("private note") && !text.contains("set aside") && text.contains("1 parked block not shown"))
         #expect(try doc.reading(includeParked: true).contains("parked=\"true\">\nset aside"))
         #expect(doc.block(shortID: id.uppercased())?.id == doc.blocks[1].id)
+    }
+
+    @Test func showsWhereTheUserIs() throws {
+        var doc = document()
+        let id = doc.blocks[1].id
+        let editing = WritingDocument.ReadingFocus(blockID: id, isEditing: true, selection: NSRange(location: 1, length: 3))
+        let text = try doc.reading(focus: editing)
+        #expect(text.components(separatedBy: " focus=").count == 2 && text.contains("focus=\"editing\">\nfirst"))
+        #expect(try !doc.reading().contains("focus="))
+        let focused = try #require(doc.readingFocus(editing))
+        #expect(focused.hasPrefix("In the chapter \"One\" (id \(doc.shortID(doc.blocks[0].id))).\n<block id=\"\(doc.shortID(id))\""))
+        #expect(focused.hasSuffix("<marked_text>irs</marked_text>") && !focused.contains("private note"))
+
+        let selected = try #require(doc.readingFocus(.init(blockID: id, isEditing: false, selection: NSRange(location: 0, length: 2))))
+        #expect(selected.contains("focus=\"selected\"") && !selected.contains("marked_text"))
+        #expect(doc.readingFocus(.init(blockID: doc.parked[0].id, isEditing: false))?.hasPrefix("<block") == true)
+        #expect(doc.readingFocus(.init(blockID: doc.blocks[0].id, isEditing: true))?.hasPrefix("<chapter") == true)
+        #expect(doc.readingFocus(.init(blockID: UUID(), isEditing: true)) == nil)
+        // A selection that no longer fits the text is left out.
+        doc.setCurrentText("x", blockID: id, clock: clock)
+        #expect(doc.readingFocus(editing)?.contains("marked_text") == false)
     }
 
     @Test func longDocumentsComeInPartsWithoutGaps() throws {

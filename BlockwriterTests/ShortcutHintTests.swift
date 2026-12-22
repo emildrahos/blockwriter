@@ -35,7 +35,7 @@ struct ShortcutHintTests {
         #expect(ShortcutHints.current(store).last == ShortcutHint("esc", "Stop editing"))
 
         store.focusDidChange(to: ids[0], editing: true)                   // chapter title
-        #expect(hints(store)["↩"] == "Go to the text" && hints(store)["⌘B ⌘I"] == nil)
+        #expect(hints(store)["↩"] == "Go to the text" && hints(store)["⌘B ⌘I"] == nil && hints(store)["⌥⌘N"] == "New version")
         store.focusDidChange(to: ids[0], editing: false)
         #expect(hints(store)["↩"] == "Edit title" && hints(store)["⌥⌘F"] == "Only this chapter")
         #expect(hints(store)["⌘D"] == nil && hints(store)["⇧⌘P"] == nil)

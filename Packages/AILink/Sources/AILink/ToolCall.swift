@@ -54,9 +54,10 @@ public enum Tools {
     public static let readDocument = "read_document"
     public static let readBlock = "read_block"
 
+    public static let readSelection = "read_selection"
     public static let addVersions = "add_versions"
 
-    static let names = [listDocuments, readDocument, readBlock, addVersions]
+    static let names = [listDocuments, readDocument, readSelection, readBlock, addVersions]
 
     static var definitions: [[String: Any]] {
         let document: [String: Any] = [
@@ -68,18 +69,23 @@ public enum Tools {
                  "Lists the documents open in Blockwriter with their ids, titles and sizes, the frontmost first.", [:]),
             tool(readDocument, "Read a document",
                  "Reads an open document as it is right now, unsaved changes included: its chapters and blocks in order, "
-                    + "each block with its id and the version currently shown. Long documents come in parts; "
+                    + "each with its id and the version currently shown. The one the user is in is marked focus=\"editing\" or focus=\"selected\". Long documents come in parts; "
                     + "the end of a part says how to get the next one.",
                  ["document": document,
                   "start_at": ["type": "string", "description": "Block id to continue from, as given at the end of the previous part."],
                   "include_parked": ["type": "boolean",
                                      "description": "Also include parked blocks: text set aside, not part of the finished document. Default false."]]),
+            tool(readSelection, "Read the selected block",
+                 "Reads the block or chapter title the user has selected or is editing right now, with its id, its chapter and any text "
+                    + "marked in it. Use it when the user says \"this block\", \"this paragraph\", \"here\" or \"the selected text\". "
+                    + "Without a document id it looks at the frontmost document.",
+                 ["document": ["type": "string", "description": "Document id from list_documents. Default: the frontmost document."]]),
             tool(readBlock, "Read a block's versions",
-                 "Reads every version of one block, for comparing earlier wordings.",
+                 "Reads every version of one block or chapter title, for comparing earlier wordings.",
                  ["document": document,
                   "block": ["type": "string", "description": "Block id from read_document."]], required: ["block"]),
             tool(addVersions, "Add new versions of blocks",
-                 "Adds a new version, marked as made by AI, to one or more blocks and shows it. The user's text is kept as the previous "
+                 "Adds a new version, marked as made by AI, to one or more blocks or chapter titles and shows it. A chapter title is one line. The user's text is kept as the previous "
                     + "version, and they can undo the whole call at once. Use it only when the user asked for changes. "
                     + "Send only blocks whose text really changes, each with its complete new text. "
                     + "Keep the Markdown marks (** and *) and everything the user didn't ask to change. "

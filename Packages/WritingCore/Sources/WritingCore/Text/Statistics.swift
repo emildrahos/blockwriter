@@ -80,6 +80,7 @@ public struct DocumentStatistics: Sendable, Equatable {
     public var finalCopy: TextCounts
     /// Words summed over all versions of all blocks, trash included, AI versions not (SPEC §11).
     public var writtenInTotal: Int
+    /// Versions of text blocks; like `blocks`, without chapter titles.
     public var versionCount: Int
     public var started: Date?
     public var lastEdit: Date?
@@ -100,9 +101,8 @@ public struct DocumentStatistics: Sendable, Equatable {
         finalCopy = final
         let versions = document.allVersions
         writtenInTotal = versions.reduce(0) { $1.isAI ? $0 : $0 + count($1).words }
-        // A chapter title is not a versioned text.
-        let headings = document.blocks.count(where: \.isChapter) + document.trash.count(where: \.block.isChapter)
-        versionCount = versions.count - headings
+        let titles = (document.blocks + document.trash.map(\.block)).filter(\.isChapter)
+        versionCount = versions.count - titles.reduce(0) { $0 + $1.versions.count }
         started = document.firstEditedAt
         lastEdit = document.lastEditedAt
         writingSeconds = document.activeWritingSeconds

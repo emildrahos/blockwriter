@@ -3,7 +3,7 @@ import Foundation
 // Versions added by a connected AI app (SPEC §11, AI access). The user's text is never
 // replaced: each change is a new version based on the one the AI read.
 
-/// A new wording for one block.
+/// A new wording for one block or chapter title.
 public struct AIVersionRequest: Sendable, Equatable {
     /// Short block id from `WritingDocument.reading`.
     public var block: String
@@ -23,7 +23,6 @@ public enum AIVersionOutcome: Sendable, Equatable {
     case unknownBlock
     /// Edited, or another version chosen, since the AI read it.
     case changedSinceRead
-    case chapterTitle
     case empty
     case sameText
     /// Only accents were to change, but this word did too (`nil` = words added or removed).
@@ -52,12 +51,11 @@ extension WritingDocument {
         let ids = requests.map { block(shortID: $0.block)?.id }
         return zip(requests, ids).map { request, id in
             guard let id, let block = block(id: id) else { return .unknownBlock }
-            guard !block.isChapter else { return .chapterTitle }
             let base = block.currentVersion
             guard base.revision == request.rev else { return .changedSinceRead }
-            let text = Self.normalized(request.text)
+            let text = block.isChapter ? Block.titleLine(request.text) : Self.normalized(request.text)
             guard !text.allSatisfy(\.isWhitespace) else { return .empty }
-            let old = Self.normalized(base.text)
+            let old = block.isChapter ? block.chapterTitle : Self.normalized(base.text)
             guard text != old else { return .sameText }
             if onlyDiacritics, let word = Self.changeBeyondDiacritics(from: old, to: text) {
                 return .notOnlyDiacritics(was: word.was, became: word.became)
