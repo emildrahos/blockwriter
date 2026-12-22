@@ -40,7 +40,8 @@ You write in **blocks**, one thought each. Move them around until the order feel
 - Word counts and writing time, stored only in the document
 
 **AI access, if you want it**
-- Let Claude read the open document, suggest new versions of your blocks and add new ones
+- Let the AI app you already use read the open document, suggest new versions of your blocks and add new ones
+- Works with Claude and other AI apps that support local MCP servers: Blockwriter has one built in
 - You keep or reject every change, and your own text is never overwritten ([more below](#ai-access))
 
 ## Requirements
@@ -60,15 +61,17 @@ To install it, run `make release`, unzip `build/Blockwriter-<version>-<build>.zi
 
 ## AI access
 
-Blockwriter has no AI built in. Instead, an AI app on your Mac, such as Claude Desktop, can work with the documents you have open. It's off by default.
+Blockwriter has no AI of its own. Instead, it comes with an MCP server, a standard way for AI apps to connect to other programs. You can use Claude or any other AI app on your Mac that can start a local MCP server, and it works with the documents you have open. It's off by default.
 
 **Setting it up**
 1. Move Blockwriter to the Applications folder.
 2. In Settings ▸ AI Access, turn on *Let AI apps read open documents*.
-3. Click *Add to Claude Desktop…* and install the extension. This is needed only once.
+3. Connect your AI app. This is needed only once.
+   - **Claude Desktop:** click *Add to Claude Desktop…* and install the extension.
+   - **Other AI apps:** click *Copy Setup* and paste it into the app's MCP settings. Some apps only want the path in it.
 4. If the AI app may also change something, turn on *Let AI apps add versions and blocks*.
 
-Other AI apps that can start a local MCP server should work too (*Copy Setup*), but only Claude Desktop has been tried.
+So far it has been tested with Claude Desktop only.
 
 **What you can ask**
 - "What do you think of this paragraph?" The AI app sees which block is selected, and any text marked in it.
