@@ -127,7 +127,7 @@ struct SidebarView: View {
         let holdsFocus = isCollapsed && store.focusedBlockID.map(row.hiddenIDs.contains) == true
         let version = row.block.currentVersion
         return ChapterRow(title: store.outlineTitle(row.block), count: row.chapterCount, label: row.block.label,
-                          version: row.block.versions.count > 1 ? (version.isAI ? "AI v" : "v") + "\(version.number)" : nil,
+                          version: row.block.versions.count > 1 ? (version.needsReview ? "AI v" : "v") + "\(version.number)" : nil,
                           isCollapsed: isCollapsed, isHovered: hoveredID == id,
                           isShownAlone: store.shownChapterID == id, showAlone: { store.toggleShownChapter(id) }) {
             withAnimation(.easeInOut(duration: 0.18)) { _ = collapsedChapters.formSymmetricDifference([id]) }
@@ -286,7 +286,7 @@ struct OutlineRowModel: Equatable {
     var versionCount: Int
     /// Number of the current version, shown as a quiet badge when there are several (SPEC §4).
     var currentNumber: Int
-    /// The current version was added by an AI app.
+    /// The current version was added by an AI app and isn't checked yet.
     var isAI: Bool
     var label: BlockLabel?
 
@@ -294,7 +294,7 @@ struct OutlineRowModel: Equatable {
         self.title = title
         versionCount = block.versions.count
         currentNumber = block.currentVersion.number
-        isAI = block.currentVersion.isAI
+        isAI = block.currentVersion.needsReview
         label = block.label
     }
 }

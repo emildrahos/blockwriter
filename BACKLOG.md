@@ -9,7 +9,6 @@ Ideas and planned work beyond v1. **SPEC.md** describes what the app does and re
 - **AI access, new blocks:** build on AI versions (SPEC §11, AI access) so Claude or another AI app can also add new blocks.
   - New blocks are marked as AI too. The AI app still can't delete, overwrite or move anything.
   - *Rules:* one undo step per batch; a change is refused if the block was edited after it was read; a diacritics-only check warns when anything else changed; AI text doesn't count as writing time; no third-party libraries. A separate setting from reading.
-  - *Steps:* 1. new blocks; 2. stepping through AI versions to keep or reject them.
 
 ## Later
 
@@ -45,6 +44,7 @@ Nothing yet.
 
 ## Done
 
+- **Review of AI versions:** go through them one by one with the changed words marked; keep, reject or keep all (2026-12-22; SPEC §11, AI access).
 - **Versions of chapter titles**, also for AI apps, and **AI apps see the selected block** and the text marked in it (2026-12-22; SPEC §11).
 - **No stray cursor on opening** (2026-12-22): when a file loaded late, the cursor could stay in the empty placeholder block.
 - **AI versions:** a connected AI app can add new versions of blocks, marked AI, with the user's text kept; its own setting, off by default (2026-12-22; SPEC §11).

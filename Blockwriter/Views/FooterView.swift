@@ -28,6 +28,15 @@ struct FooterView: View {
                 }
                 Spacer(minLength: 12)
                 let save = FooterText.save(store.saveStatus, now: context.date)
+                let toCheck = store.blocksToReview.count
+                if toCheck > 0, !store.isReviewing, !store.isReadOnly {
+                    Button(ReviewBar.status(count: toCheck, position: nil)) { store.stepReview(by: 1) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.ink)
+                        .help("Go through them one by one: keep or reject")
+                        .fixedSize()
+                    if AIAccess.shared.status == .on || save != nil || !Preferences.shared.showsShortcutHints { Text(" · ") }
+                }
                 if AIAccess.shared.status == .on {
                     Text(FooterText.aiAccess(canAddVersions: Preferences.shared.allowsAIVersions))
                         .help("Connected AI apps can use the open documents. Turn this off in Settings ▸ AI Access.")

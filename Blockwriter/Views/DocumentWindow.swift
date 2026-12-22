@@ -89,6 +89,9 @@ struct DocumentWindow: View {
                 if store.isFindVisible && !store.isReadMode {
                     FindBar(store: store)
                         .transition(.move(edge: .top).combined(with: .opacity))
+                } else if store.isReviewBarVisible {
+                    ReviewBar(store: store)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             // Below the peeking side panels, so those cover it.
@@ -127,6 +130,7 @@ struct DocumentWindow: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .animation(.easeInOut(duration: 0.2), value: focusMode)
         .animation(.easeOut(duration: 0.15), value: store.isFindVisible)
+        .animation(.easeOut(duration: 0.15), value: store.isReviewBarVisible)
         .animation(.easeOut(duration: 0.15), value: preferences.showsShortcutHints)
     }
 

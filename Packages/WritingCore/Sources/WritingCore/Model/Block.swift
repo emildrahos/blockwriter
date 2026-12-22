@@ -106,6 +106,8 @@ public struct Version: Codable, Sendable, Equatable, Identifiable {
     public var activeWritingSeconds: Double
     /// `nil` = written by the user. Omitted when nil: older files and apps read fine.
     public var author: VersionAuthor?
+    /// `true` once the user has kept an AI version in the review; omitted otherwise.
+    public var isReviewed: Bool?
 
     public init(
         id: UUID = UUID(),
@@ -132,6 +134,8 @@ public struct Version: Codable, Sendable, Equatable, Identifiable {
     }
 
     public var isAI: Bool { author == .ai }
+    /// Added by an AI app and not yet kept or rejected by the user.
+    public var needsReview: Bool { isAI && isReviewed != true }
 
     /// Empty and never typed into: subject to the empty-content rule (SPEC §5.9).
     public var isPristineEmpty: Bool {

@@ -18,7 +18,11 @@ struct AIAccessTests {
         let doc = WritingDocument.imported(text: text, clock: ManualClock())
         try DocumentPackage.makeFileWrapper(doc).write(to: file, originalContentsURL: nil)
         let (document, _) = try await NSDocumentController.shared.openDocument(withContentsOf: file, display: true)
-        try await Task.sleep(for: .milliseconds(500))
+        // The content can arrive after the window.
+        for _ in 0..<60 where (Self.canvas(in: document.windowControllers.first?.window?.contentView)?.store?.loadCount ?? 0) == 0 {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try await Task.sleep(for: .milliseconds(300))
         return document
     }
 
@@ -48,7 +52,8 @@ struct AIAccessTests {
         let unclear = try #require(await ask(ToolCall(tool: Tools.readDocument), path))
         #expect(unclear.isError && unclear.text.components(separatedBy: "<document ").count == 3)
         let front = try #require(unclear.text.firstMatch(of: /<document id="(\d+)"/)).1
-        #expect(try #require(await ask(ToolCall(tool: Tools.readDocument, document: String(front)), path)).text.contains("Something else"))
+        let frontText = try #require(await ask(ToolCall(tool: Tools.readDocument, document: String(front)), path)).text
+        #expect(frontText.contains("Something else"), "\(unclear.text)\n\(frontText)")
         #expect(try #require(await ask(ToolCall(tool: Tools.readBlock, document: String(front), block: "nope"), path)).isError)
 
         // Closed documents are gone at once; so is everything after turning it off.

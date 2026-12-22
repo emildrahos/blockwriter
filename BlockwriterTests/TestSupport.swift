@@ -48,7 +48,8 @@ enum TestSupport {
                     parked: store.canvasParked, showsParked: store.showsParkedShelf,
                     focusMode: store.isFocusMode, typewriter: typewriter,
                     findMatches: store.findMatches, findCurrent: store.findCurrent,
-                    findReveal: store.findReveal, moveReveal: store.moveReveal,
+                    findReveal: store.findReveal, review: store.reviewComparison,
+                    reviewReveal: store.reviewReveal, moveReveal: store.moveReveal,
                     shownChapterID: store.shownChapterRange == nil ? nil : store.shownChapterID,
                     firstIndex: store.shownChapterRange?.lowerBound ?? 0)
     }

@@ -26,6 +26,13 @@ struct FindReveal: Equatable {
     var match: FindMatch
 }
 
+/// The block under review, the version it is compared with, and the differing words.
+struct ReviewComparison: Equatable {
+    var blockID: UUID
+    var base: Version
+    var diff: TextDiff
+}
+
 /// A one-shot request for the canvas to keep a block that just moved in view.
 struct MoveReveal: Equatable {
     let token = UUID()
@@ -139,6 +146,8 @@ final class DocumentStore: Document {
         lastFocus = nil
         shownChapterID = nil
         isEditing = false
+        isReviewing = false
+        isComparing = false
     }
 
     func snapshot(contentType: UTType) async throws -> sending DecodedDocument {
@@ -552,12 +561,17 @@ final class DocumentStore: Document {
     func addAIVersions(_ requests: [AIVersionRequest], onlyDiacritics: Bool) -> [AIVersionOutcome] {
         let clock = clock
         var outcomes: [AIVersionOutcome] = []
+        let hadSomeToReview = !blocksToReview.isEmpty
         let changed = perform(requests.count == 1 ? "AI Version" : "AI Versions") { document -> Set<UUID>? in
             outcomes = document.addAIVersions(requests, onlyDiacritics: onlyDiacritics, clock: clock)
             let ids = outcomes.compactMap { outcome -> UUID? in
                 if case .added(let id, _, _) = outcome { id } else { nil }
             }
             return ids.isEmpty ? nil : Set(ids)
+        }
+        if changed != nil {
+            if !hadSomeToReview { isComparing = false }         // a new offer, not a review going on
+            isReviewing = true
         }
         // The text under the cursor was replaced: put the cursor at its end, like switching versions.
         if let changed, let id = focusedBlockID, changed.contains(id), isEditing, !isFindVisible {
@@ -719,6 +733,102 @@ final class DocumentStore: Document {
         leaveShownChapter(for: target.blockID)
         if target.list == .parked { showsParkedShelf = true }
         findReveal = FindReveal(match: target)
+    }
+
+    // MARK: - Reviewing AI versions (SPEC §11, AI access)
+
+    /// The review bar is wanted: after an AI app added versions, or when the user asks for it. It
+    /// only shows while something is left to check, so undoing the last decision brings it back.
+    private(set) var isReviewing = false
+    /// The user has started going through them (Next / Previous). Until then the bar is only an
+    /// offer, and selecting a block shows no reference, as everywhere else.
+    private(set) var isComparing = false
+    /// One-shot: bring this block into view once its comparison is laid out.
+    private(set) var reviewReveal: MoveReveal?
+
+    var blocksToReview: [UUID] { document.blocksToReview }
+
+    var isReviewBarVisible: Bool {
+        isReviewing && !isReadMode && !isFindVisible && !isReadOnly && !blocksToReview.isEmpty
+    }
+
+    /// The focused block, if it shows an unchecked AI version.
+    var blockUnderReview: Block? { focusedBlock.flatMap { $0.currentVersion.needsReview ? $0 : nil } }
+
+    /// 1-based position among the blocks still to be checked.
+    var reviewPosition: Int? {
+        guard let id = blockUnderReview?.id else { return nil }
+        return blocksToReview.firstIndex(of: id).map { $0 + 1 }
+    }
+
+    /// What the canvas shows in the block under review: the text the AI started from and the words
+    /// that differ.
+    var reviewComparison: ReviewComparison? {
+        guard isComparing, isReviewBarVisible, let block = blockUnderReview, let base = block.reviewBase else { return nil }
+        let new = block.currentVersion.text
+        if let cached = comparisonCache, cached.old == base.text, cached.new == new {
+            return ReviewComparison(blockID: block.id, base: base, diff: cached.diff)
+        }
+        let diff = TextDiff.words(from: base.text, to: new)
+        comparisonCache = (base.text, new, diff)
+        return ReviewComparison(blockID: block.id, base: base, diff: diff)
+    }
+
+    @ObservationIgnored private var comparisonCache: (old: String, new: String, diff: TextDiff)?
+
+    /// Goes to the next (+1) or previous (-1) block to check, wrapping around; opens the bar.
+    func stepReview(by delta: Int) {
+        guard !isReadOnly, let target = reviewTarget(by: delta) else { return }
+        if isReadMode { toggleReadMode() }
+        if isFindVisible { closeFind() }
+        isReviewing = true
+        isComparing = true
+        goToReview(target)
+    }
+
+    private func reviewTarget(by delta: Int) -> UUID? {
+        let open = blocksToReview
+        guard !open.isEmpty else { return nil }
+        if let position = reviewPosition { return open[(position - 1 + delta + open.count) % open.count] }
+        // From the focused block on, else from the start (or the end).
+        let order = Dictionary((document.blocks + document.parked).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let here = focusedBlockID.flatMap({ order[$0] }) else { return delta > 0 ? open.first : open.last }
+        return delta > 0 ? open.first { order[$0]! > here } ?? open.first : open.last { order[$0]! < here } ?? open.last
+    }
+
+    private func goToReview(_ id: UUID) {
+        if document.location(of: id)?.list == .parked { showsParkedShelf = true }
+        requestFocus(FocusTarget(blockID: id, selection: nil, editing: false), reveal: false)
+        reviewReveal = MoveReveal(blockID: id)
+    }
+
+    func closeReview() {
+        isReviewing = false
+        isComparing = false
+    }
+
+    func keepAIVersion() { decide("Keep AI Version") { $0.keepAIVersion(blockID: $1) } }
+
+    func rejectAIVersion() {
+        let clock = clock
+        decide("Reject AI Version") { $0.rejectAIVersion(blockID: $1, clock: clock) }
+    }
+
+    /// One undo step; during a review the next block to check follows.
+    private func decide(_ name: String, _ body: (inout WritingDocument, UUID) -> Bool) {
+        guard let id = blockUnderReview?.id else { return }
+        let next = reviewTarget(by: 1)
+        guard perform(name, { body(&$0, id) ? true : nil }) != nil else { return }
+        if isReviewing, blockUnderReview == nil, let next, next != id {
+            goToReview(next)
+        } else if isReviewing || isEditing {
+            // Nothing left, or an earlier AI version came up: stay here.
+            requestFocus(FocusTarget(blockID: id, selection: nil, editing: isEditing && !isReviewing), reveal: false)
+        }
+    }
+
+    func keepAllAIVersions() {
+        perform("Keep All AI Versions") { $0.keepAllAIVersions() > 0 ? true : nil }
     }
 
     // MARK: - Focus & navigation (SPEC §5.19)

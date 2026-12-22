@@ -353,6 +353,8 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 | New blank version | ⌥⌘N |
 | Duplicate as new version | ⇧⌥⌘N (was ⌥⌘D, see §11) |
 | Previous / next version | ⌘← / ⌘→ on a selected block; ⌥⌘[ / ⌥⌘] also while editing |
+| Next / previous AI version to check | ⌥⌘→ / ⌥⌘← |
+| Keep / reject AI version | ⌥⌘K / ⌥⌘⌫ |
 | Toggle reference (block) | ⌥⌘R |
 | Hide all references | ⇧⌥⌘R |
 | Park / unpark block | ⇧⌘P (Page Setup/Print removed, see §11) |
@@ -573,12 +575,18 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Settings ▸ AI Access ▸ "Let AI apps read open documents"**, off by default. While on, connected AI apps on this Mac can read the documents open in Blockwriter, and the footer says "AI can read". First called "Claude access"; renamed the same day because any app that can start a local MCP server can use it. Tried with Claude Desktop only.
 - **What the AI app gets:** the list of open documents; a document's chapters and blocks with their current text, unsaved changes included, in parts of about 50,000 characters; all versions of a block or chapter title; which block is selected or being edited, and the text marked in it (`read_selection`; without a document id, the frontmost document); parked blocks only when asked for. Never the private notes or the Trash.
 - **AI versions: "Let AI apps add new versions"**, a separate switch, off by default, only together with reading; the footer then says "AI can add versions". The AI app can add new versions of blocks and nothing else: it can't replace, delete or move anything. Chapter titles work the same way; line breaks in a new title become spaces.
-  - An AI version is based on the version the AI read, becomes current, and is marked **AI** (`Version.author = "ai"`, left out for the user's own versions) in the margin (always visible, not only on hover), outline, version menu and inspector. The mark stays when the user edits the version.
+  - An AI version is based on the version the AI read, becomes current, and is marked **AI** (`Version.author = "ai"`, left out for the user's own versions) in the margin (always visible, not only on hover), outline, version menu and inspector. The mark stays when the user edits the version, and goes away once the version is kept in the review; the inspector and version menu keep saying AI.
   - The user's text stays as the version before. It shows as the reference like for any other version: by default only while the block is edited, not while it is only selected (user request).
   - One request = one undo step, however many blocks. Undo with nothing focused no longer starts editing the first block.
   - Every block is read with a `rev`; a change is refused if the text or the chosen version is different by then. Blocks that can't be changed are skipped and reported, the rest are added.
   - For adding accents only, the AI app can ask for a strict check: a block where anything besides accents changed is refused.
   - AI versions don't count as writing: no writing time, no daily words, not in "Written in total", and "Last edit" stays the user's own.
+- **Review of AI versions** (user request): keep or reject them one by one.
+  - After an AI app adds versions, a bar appears in the find bar's place: "39 AI versions to check", Previous / Next, Reject, Keep, Keep All, Done. It never takes the focus. When closed, the footer shows the count (a click goes on). It gives way to find and read mode.
+  - Next / Previous (⌥⌘→ / ⌥⌘←) select the block, bring it into view, and show the text the AI started from below it, whatever the reference settings, with the differing words marked in both. Before the first Next nothing is compared: a selected block shows no reference.
+  - **Keep** (⌥⌘K): the version counts as checked (`Version.isReviewed`), so the AI mark in the margin and outline always means "not checked yet". **Reject** (⌥⌘⌫): the AI version is removed, with any edits made to it, and the version it was made from is shown. Both go on to the next one; each is one undo step. Keep All is one step too. Keep and Reject also work without the bar on a selected block.
+  - Editing an AI version doesn't decide it. Switching back to one's own version by hand does: only versions being shown need checking. What is checked is saved in the document.
+  - Words are compared whole, punctuation separately. If most of the text differs (a translation), nothing is marked, except when only accents changed.
 - **How:** an MCP server. The AI app starts the helper `Blockwriter.app/Contents/Helpers/blockwriter-mcp`, which passes requests to the running app over a Unix socket in the app's sandbox container (only the same macOS user can connect). The app keeps having no network access. Nothing listens while the setting is off.
 - **Connecting other apps:** "Copy Setup" copies the usual `mcpServers` entry with the helper's path.
 - **Connecting Claude:** "Add to Claude Desktop…" opens the bundled extension `Blockwriter.mcpb`. It only holds a script that finds Blockwriter and starts the helper inside it, so app updates need no new extension. Blockwriter should be in the Applications folder.

@@ -24,7 +24,7 @@ struct BlockPresentation: Equatable {
     var hasNote = false
     /// A chapter heading (SPEC §11). Never changes for a block.
     var isChapter = false
-    /// The current version was added by an AI app (SPEC §11, AI access).
+    /// The current version was added by an AI app and isn't checked yet (SPEC §11, AI access).
     var isAI = false
 
     struct Reference: Equatable {
@@ -32,19 +32,22 @@ struct BlockPresentation: Equatable {
         var text: String
     }
 
-    init(block: Block, hideAllReferences: Bool) {
+    /// `comparedWith`: shown as the reference whatever the settings (review of an AI version).
+    init(block: Block, hideAllReferences: Bool, comparedWith: Version? = nil) {
         let current = block.currentVersion
         text = current.text
         versionNumber = current.number
         versionCount = block.versions.count
         canStepBack = block.versions.contains { $0.number < current.number }
         canStepForward = block.versions.contains { $0.number > current.number }
-        if block.showsReference(hideAll: hideAllReferences), let ref = block.referenceVersion {
+        if let comparedWith {
+            reference = Reference(number: comparedWith.number, text: comparedWith.text)
+        } else if block.showsReference(hideAll: hideAllReferences), let ref = block.referenceVersion {
             reference = Reference(number: ref.number, text: ref.text)
         }
         label = block.label
         isChapter = block.isChapter
-        isAI = current.isAI
+        isAI = current.needsReview
         hasNote = !block.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -186,9 +189,24 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         let hadAny = !appliedHighlights.ranges.isEmpty
         appliedHighlights = (ranges, current, ranges.isEmpty ? "" : text)
         guard hadAny || !ranges.isEmpty else { return }
+        Self.highlight(ranges, current: current, in: textView, length: (text as NSString).length, clearing: hadAny)
+    }
+
+    private var appliedReferenceHighlights: (ranges: [NSRange], text: String) = ([], "")
+
+    /// Marks the words an AI version changed in the text below it.
+    func setReferenceHighlights(_ ranges: [NSRange]) {
+        let text = presentation.reference?.text ?? ""
+        guard ranges != appliedReferenceHighlights.ranges || (!ranges.isEmpty && text != appliedReferenceHighlights.text) else { return }
+        let hadAny = !appliedReferenceHighlights.ranges.isEmpty
+        appliedReferenceHighlights = (ranges, text)
+        guard hasReferenceView else { return }
+        Self.highlight(ranges, current: nil, in: referenceTextView, length: (text as NSString).length, clearing: hadAny)
+    }
+
+    private static func highlight(_ ranges: [NSRange], current: NSRange?, in textView: BlockTextView, length: Int, clearing: Bool) {
         guard let layout = textView.textLayoutManager, let content = layout.textContentManager else { return }
-        if hadAny { layout.removeRenderingAttribute(.backgroundColor, for: layout.documentRange) }
-        let length = (text as NSString).length
+        if clearing { layout.removeRenderingAttribute(.backgroundColor, for: layout.documentRange) }
         for range in ranges where NSMaxRange(range) <= length {
             guard let textRange = content.textRange(for: range) else { continue }
             let color = range == current ? Theme.findCurrent : Theme.findMatch
@@ -685,7 +703,7 @@ final class VersionControlView: NSView {
         titleWidth = ceil((title as NSString).size(withAttributes: [.font: Self.font]).width) + 6
         let width = titleWidth + (showsArrows ? 2 * Self.arrowWidth : 0)
         setFrameSize(NSSize(width: width, height: Self.height))
-        toolTip = isAI ? "Added by an AI app" : "Versions"
+        toolTip = isAI ? "Added by an AI app, not checked yet" : "Versions"
         setAccessibilityLabel("Version \(n) of \(count)" + (isAI ? ", added by an AI app" : ""))
         needsDisplay = true
     }
