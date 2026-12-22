@@ -100,6 +100,11 @@ struct WritingCommands: Commands {
             Button(store?.isFocusMode == true ? "Exit Focus Mode" : "Focus Mode") { store?.toggleFocusMode() }
                 .keyboardShortcut("f", modifiers: [.shift, .command])
                 .disabled(!canEdit)
+            Button(store?.shownChapterRange == nil ? "Show Only This Chapter" : "Show Whole Document") {
+                store?.toggleShownChapter()
+            }
+            .keyboardShortcut("f", modifiers: [.option, .command])
+            .disabled(store?.canToggleShownChapter != true)
             Toggle("Typewriter Scrolling", isOn: Binding(
                 get: { Preferences.shared.typewriterScrolling },
                 set: { Preferences.shared.typewriterScrolling = $0 }))

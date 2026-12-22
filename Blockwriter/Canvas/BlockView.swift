@@ -64,6 +64,8 @@ protocol BlockViewDelegate: AnyObject {
     func blockRequestsLeaveEditing(_ block: BlockView)
     /// Return in a chapter title: on to the chapter's first block.
     func blockRequestsContinue(_ block: BlockView)
+    /// The heading's button: show only this chapter, or everything again.
+    func blockRequestsToggleShownChapter(_ block: BlockView)
     /// A click in the block's padding (not on its text): edit it, cursor at the end.
     func blockRequestsFocus(_ block: BlockView)
     /// Select the block without editing it (first click on an unfocused block).
@@ -104,6 +106,11 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private let handle = DragHandleView()
     let versionControl = VersionControlView(frame: .zero)
+    /// On chapter headings, in the version control's place: show only this chapter.
+    private(set) var chapterButton: NSButton?
+    var isShownAlone = false {
+        didSet { if isShownAlone != oldValue { updateChapterButton(); updateControls() } }
+    }
     /// Read-only, selectable text of the reference version (SPEC §5.3). Created on first use:
     /// most blocks never show a reference, and a text view per block doubles opening time.
     private(set) lazy var referenceTextView: BlockTextView = {
@@ -235,7 +242,25 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         addSubview(versionControl)
         applyChrome(presentation)
 
+        if presentation.isChapter {
+            let button = NSButton(title: "", target: self, action: #selector(chapterButtonPressed))
+            button.isBordered = false
+            button.imagePosition = .imageOnly
+            button.refusesFirstResponder = true
+            addSubview(button)
+            chapterButton = button
+            updateChapterButton()
+        }
         updateControls(animated: false)
+    }
+
+    @objc private func chapterButtonPressed() { delegate?.blockRequestsToggleShownChapter(self) }
+
+    private func updateChapterButton() {
+        let title = isShownAlone ? "Show the whole document" : "Show only this chapter"
+        chapterButton?.image = NSImage(systemSymbolName: isShownAlone ? "eye.fill" : "eye", accessibilityDescription: title)
+        chapterButton?.contentTintColor = isShownAlone ? Theme.accent : Theme.inkFaint
+        chapterButton?.toolTip = title + " (⌥⌘F)"
     }
 
     @available(*, unavailable)
@@ -362,6 +387,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         let areaMaxX = Self.gutter + 2 * Self.horizontalPadding + measuredWidth
         versionControl.frame = NSRect(x: areaMaxX + 6, y: lineMid - controlSize.height / 2,
                                       width: min(controlSize.width, Self.trailingGutter - 6), height: controlSize.height)
+        chapterButton?.frame = NSRect(x: areaMaxX + 6, y: lineMid - 11, width: 24, height: 22)
     }
 
     /// The tinted block area (between the two gutters).
@@ -392,15 +418,18 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         let handleAlpha: CGFloat = isHovered ? 1 : 0
         // The version control also stays visible while the block is focused.
         let versionAlpha: CGFloat = (isHovered || focusState != .none) ? 1 : 0
+        let chapterAlpha: CGFloat = isShownAlone ? 1 : versionAlpha
         if animated, window?.isVisible == true {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.15
+                chapterButton?.animator().alphaValue = chapterAlpha
                 handle.animator().alphaValue = handleAlpha
                 versionControl.animator().alphaValue = versionAlpha
             }
         } else {
             handle.alphaValue = handleAlpha
             versionControl.alphaValue = versionAlpha
+            chapterButton?.alphaValue = chapterAlpha
         }
     }
 

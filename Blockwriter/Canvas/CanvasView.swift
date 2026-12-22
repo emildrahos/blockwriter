@@ -7,6 +7,7 @@ import WritingCore
 /// height change; text is only re-measured for the block that changed.
 final class CanvasScrollView: NSScrollView, ReportsScrollUnderToolbar {
     let canvas = CanvasDocumentView()
+    let chapterTitle = FloatingChapterTitle()
     var onScrolledUnderToolbar: ((Bool) -> Void)?
     var lastReportedUnderToolbar: Bool?
 
@@ -25,10 +26,18 @@ final class CanvasScrollView: NSScrollView, ReportsScrollUnderToolbar {
         contentView.drawsBackground = false
         documentView = canvas
         canvas.autoresizingMask = [.width]
+        addSubview(chapterTitle)
+        chapterTitle.onClick = { [weak self] in self?.canvas.scrollToShownChapterStart() }
+        // Also fires on every step of an animated scroll, unlike `reflectScrolledClipView`.
+        contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(clipBoundsDidChange),
+                                               name: NSView.boundsDidChangeNotification, object: contentView)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    @objc private func clipBoundsDidChange(_ notification: Notification) { canvas.updateFloatingTitle() }
 
     override func tile() {
         super.tile()
@@ -60,6 +69,10 @@ struct CanvasState {
     var findReveal: FindReveal?
     /// One-shot: scroll along with a block that just moved.
     var moveReveal: MoveReveal?
+    /// Set while only one chapter is shown: `blocks` are that chapter's, starting at
+    /// `firstIndex` in the document.
+    var shownChapterID: UUID?
+    var firstIndex = 0
 }
 
 final class CanvasDocumentView: NSView, BlockViewDelegate {
@@ -80,6 +93,12 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     private var lastMoveRevealToken: UUID?
     private var didInitialFocus = false
 
+    /// Document index of the first active view (not 0 while one chapter is shown).
+    private var firstIndex = 0
+    private var showsOneChapter = false
+    /// Below the last block while one chapter is shown.
+    let wholeDocumentButton = NSButton(title: "Show Whole Document", target: nil, action: nil)
+
     private let dropIndicator = NSView()
     private var dropTargetValue: (list: BlockList, index: Int)?
     private let plusButton = NSButton()
@@ -93,6 +112,11 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     static let shelfGap: CGFloat = 28
     /// Extra space above a chapter heading.
     static let chapterGap: CGFloat = 30
+    /// Left margin kept free for the floating chapter title in documents with chapters.
+    static let chapterTitleMargin: CGFloat = 136
+    static let chapterTitleMaxWidth: CGFloat = 190
+    /// Distance of the floating title from the toolbar (clear of `ScrollEdgeGlass`).
+    static let chapterTitleTop: CGFloat = 28
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
@@ -104,8 +128,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             dropIndicator.layer?.backgroundColor = Theme.accent.cgColor
         }
+        wholeDocumentButton.contentTintColor = Theme.inkSecondary
         needsDisplay = true
         shelfHeader.needsDisplay = true
+        (enclosingScrollView as? CanvasScrollView)?.chapterTitle.needsDisplay = true
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -137,7 +163,17 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         shelfHeader.isHidden = true
         shelfHeader.onToggle = { [weak self] in self?.store?.showsParkedShelf.toggle() }
         addSubview(shelfHeader)
+
+        wholeDocumentButton.isBordered = false
+        wholeDocumentButton.font = .systemFont(ofSize: 12)
+        wholeDocumentButton.refusesFirstResponder = true
+        wholeDocumentButton.target = self
+        wholeDocumentButton.action = #selector(showWholeDocument)
+        wholeDocumentButton.isHidden = true
+        addSubview(wholeDocumentButton)
     }
+
+    @objc private func showWholeDocument() { store?.toggleShownChapter() }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -171,9 +207,13 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
                 viewsByID[block.id] = view
             }
             view.isParked = isParked
+            view.isShownAlone = block.id == state.shownChapterID
             ordered.append(view)
         }
         activeCount = state.blocks.count
+        firstIndex = state.firstIndex
+        showsOneChapter = state.shownChapterID != nil
+        wholeDocumentButton.isHidden = !showsOneChapter
         shelfHeader.update(count: state.parked.count, expanded: state.showsParked)
         shelfHeader.isHidden = state.parked.isEmpty
         for (id, view) in remaining {
@@ -203,6 +243,8 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         }
         for view in blockViews { view.focusModeAlpha = state.focusDimming.alpha }
         shelfHeader.alphaValue = dimOthers ? state.focusDimming.alpha : 1
+        wholeDocumentButton.alphaValue = shelfHeader.alphaValue
+        (enclosingScrollView as? CanvasScrollView)?.chapterTitle.dimming = shelfHeader.alphaValue
         focusMode = state.focusMode
         if focusMode { plusButton.isHidden = true }
 
@@ -247,8 +289,13 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     private var columnWidth: CGFloat {
         guard let scrollView = enclosingScrollView else { return style.columnWidth }
         let width = scrollView.contentSize.width
-        let available = width - 2 * Self.minSideMargin - BlockView.width(forColumn: 0)
+        let available = width - leftMargin - Self.minSideMargin - BlockView.width(forColumn: 0)
         return max(120, min(style.columnWidth, available))
+    }
+
+    /// The least space left of the blocks.
+    private var leftMargin: CGFloat {
+        activeViews.contains(where: \.isChapter) ? Self.chapterTitleMargin : Self.minSideMargin
     }
 
     func relayout(animated: Bool = false) {
@@ -257,7 +304,9 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         let column = columnWidth
         let blockWidth = BlockView.width(forColumn: column)
         // Centre the text column; the gutter hangs into the left margin.
-        let x = ((width - column) / 2 - BlockView.horizontalPadding - BlockView.gutter).rounded()
+        // A narrow window moves it off centre to keep room for the floating chapter title.
+        let centred = ((width - column) / 2 - BlockView.horizontalPadding - BlockView.gutter).rounded()
+        let x = leftMargin == Self.chapterTitleMargin ? max(centred, leftMargin) : centred
 
         // Typewriter scrolling needs room to centre the first and last lines.
         let typewriterInset = typewriter ? max(0, scrollView.contentSize.height / 2 - style.lineHeight) : 0
@@ -271,6 +320,12 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             y += height + Self.blockSpacing
         }
         if blockViews.count == activeCount { y = layoutShelfHeader(at: y, x: x, width: blockWidth) }
+        if showsOneChapter {
+            let size = wholeDocumentButton.fittingSize
+            wholeDocumentButton.frame = NSRect(x: (x + BlockView.gutter + BlockView.horizontalPadding + (column - size.width) / 2).rounded(),
+                                               y: y + 12, width: size.width, height: size.height)
+            y += 12 + size.height
+        }
         let total = max(y + max(Self.bottomMargin, typewriterInset), scrollView.contentSize.height)
         let size = NSSize(width: width, height: total)
         if frame.size != size { setFrameSize(size) }
@@ -284,6 +339,47 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             for (view, frame) in frames where view.frame != frame { view.frame = frame }
         }
         refreshHover()
+        updateFloatingTitle()
+    }
+
+    // MARK: - Floating chapter title (SPEC §11)
+
+    /// The chapter at the top of the window whose heading has scrolled away, with its last view.
+    private func chapterAtTop(_ top: CGFloat) -> (heading: BlockView, last: BlockView)? {
+        var found: (heading: BlockView, last: BlockView)?
+        for view in activeViews {
+            if view.isChapter {
+                if view.targetFrame.maxY > top { break }
+                found = (view, view)
+            } else {
+                found?.last = view
+            }
+        }
+        return found
+    }
+
+    /// Keeps the title at the top of the left margin, until the chapter's last block pushes it out.
+    func updateFloatingTitle() {
+        guard let scrollView = enclosingScrollView as? CanvasScrollView else { return }
+        let label = scrollView.chapterTitle
+        let clip = scrollView.contentView.bounds
+        let top = clip.minY + scrollView.contentInsets.top
+        guard let (heading, last) = chapterAtTop(top), heading !== last else { return label.hide() }
+        let title = MarkdownScanner.stripMarkers(heading.lastText).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return label.hide() }
+        let right = heading.targetFrame.minX - 2
+        let size = FloatingChapterTitle.size(of: title, width: min(Self.chapterTitleMaxWidth, right - 14))
+        let y = min(top + Self.chapterTitleTop, last.targetFrame.maxY - size.height)
+        guard y + size.height > clip.minY else { return label.hide() }
+        label.show(title, frame: scrollView.convert(NSRect(x: right - size.width, y: y, width: size.width, height: size.height), from: self))
+    }
+
+    /// Click on the floating title: back to the chapter's heading. The cursor stays where it is.
+    func scrollToShownChapterStart() {
+        guard let scrollView = enclosingScrollView else { return }
+        let top = scrollView.contentView.bounds.minY + scrollView.contentInsets.top
+        guard let heading = chapterAtTop(top)?.heading else { return }
+        scroll(toOriginY: heading.targetFrame.minY - Self.chapterTitleTop - scrollView.contentInsets.top)
     }
 
     /// Off screen (tests, minimised) there is nothing to animate; changes apply at once.
@@ -330,8 +426,16 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
                 origin = target.maxY - height - insets.top
             }
         }
-        let maxY = max(-insets.top, self.frame.height - clip.bounds.height + insets.bottom)
-        origin = min(max(-insets.top, origin.rounded()), maxY)
+        scroll(toOriginY: origin)
+    }
+
+    /// Scrolls the clip view (clamped to the document), animated when on screen.
+    private func scroll(toOriginY y: CGFloat) {
+        guard let scrollView = enclosingScrollView else { return }
+        let clip = scrollView.contentView
+        let insets = scrollView.contentInsets
+        let maxY = max(-insets.top, frame.height - clip.bounds.height + insets.bottom)
+        let origin = min(max(-insets.top, y.rounded()), maxY)
         guard abs(origin - clip.bounds.minY) >= 1 else { return }
         let point = NSPoint(x: clip.bounds.minX, y: origin)
         if isOnScreen {
@@ -519,6 +623,10 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         store?.continueFromChapterTitle(block.blockID)
     }
 
+    func blockRequestsToggleShownChapter(_ block: BlockView) {
+        store?.toggleShownChapter(block.blockID)
+    }
+
     func blockRequestsVersionStep(_ block: BlockView, by delta: Int) {
         syncFocus(from: block)
         store?.switchVersion(blockID: block.blockID, by: delta)
@@ -613,17 +721,19 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     @objc private func plusPressed() {
         guard let index = plusIndex else { return }
         plusButton.isHidden = true
-        store?.insertBlock(at: index)
+        store?.insertBlock(at: firstIndex + index)
     }
 
     // MARK: - Drag and drop reordering (SPEC §5.4)
 
     /// Where a drop lands: the list and the index in it, plus the y of the indicator.
-    /// A chapter lands only between chapters and never on the shelf (`nil`).
+    /// A chapter lands only between chapters and never on the shelf (`nil`). While one
+    /// chapter is shown its heading stays put and blocks stay below it.
     func dropTarget(at point: NSPoint, dragging id: UUID?) -> (list: BlockList, index: Int, y: CGFloat)? {
         let active = Array(activeViews), parked = Array(parkedViews)
         let gap = Self.blockSpacing / 2
         let isChapter = id.flatMap { viewsByID[$0] }?.isChapter == true
+        if isChapter, showsOneChapter { return nil }
         if !shelfHeader.isHidden, point.y > shelfHeader.frame.midY {
             if isChapter { return nil }
             if let i = parked.firstIndex(where: { point.y < $0.frame.midY }) {
@@ -633,8 +743,9 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         }
         var index = active.firstIndex { point.y < $0.frame.midY } ?? active.count
         if isChapter, let store { index = store.document.chapterBoundary(nearest: index) }
-        if active.indices.contains(index) { return (.active, index, active[index].frame.minY - gap) }
-        return (.active, active.count, active.last.map { $0.frame.maxY + gap } ?? Self.topMargin)
+        if showsOneChapter { index = max(index, 1) }
+        if active.indices.contains(index) { return (.active, firstIndex + index, active[index].frame.minY - gap) }
+        return (.active, firstIndex + active.count, active.last.map { $0.frame.maxY + gap } ?? Self.topMargin)
     }
 
     private func showDropIndicator(at y: CGFloat) {
@@ -693,14 +804,14 @@ struct CanvasRepresentable: NSViewRepresentable {
 
     func updateNSView(_ view: CanvasScrollView, context: Context) {
         view.canvas.sync(CanvasState(
-            blocks: store.document.blocks,
+            blocks: store.canvasBlocks,
             focusedBlockID: store.focusedBlockID,
             isEditing: store.isEditing,
             focusRequest: store.focusRequest,
             style: style,
             editable: !store.isReadOnly,
             hideAllReferences: store.document.settings.hideAllReferences,
-            parked: store.document.parked,
+            parked: store.canvasParked,
             showsParked: store.showsParkedShelf,
             focusMode: store.isFocusMode,
             typewriter: Preferences.shared.typewriterScrolling,
@@ -709,7 +820,9 @@ struct CanvasRepresentable: NSViewRepresentable {
             findMatches: store.findMatches,
             findCurrent: store.findCurrent,
             findReveal: store.findReveal,
-            moveReveal: store.moveReveal
+            moveReveal: store.moveReveal,
+            shownChapterID: store.shownChapterRange == nil ? nil : store.shownChapterID,
+            firstIndex: store.shownChapterRange?.lowerBound ?? 0
         ))
     }
 }

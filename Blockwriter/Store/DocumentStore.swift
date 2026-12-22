@@ -73,6 +73,9 @@ final class DocumentStore: Document {
     var showsInspector = false
     /// The Parked shelf below the active blocks on the canvas (SPEC §4).
     var showsParkedShelf = true
+    /// The heading of the only chapter shown on the canvas, `nil` = the whole document
+    /// (window state, not saved; SPEC §11). Read `shownChapterRange` to know if it applies.
+    private(set) var shownChapterID: UUID?
     /// Whether the canvas / read mode is scrolled so content passes under the toolbar
     /// (the toolbar glass shows only then). Reported by the scroll views.
     var canvasIsUnderToolbar = false
@@ -129,6 +132,7 @@ final class DocumentStore: Document {
         typingGroup = nil
         focusedBlockID = nil
         lastFocus = nil
+        shownChapterID = nil
         isEditing = false
     }
 
@@ -216,7 +220,7 @@ final class DocumentStore: Document {
                 store.typingGroup = nil
                 if let focus, state.location(of: focus.blockID) != nil {
                     store.requestFocus(focus)
-                } else if let first = state.blocks.first {
+                } else if let first = store.navigationOrder.first {
                     store.requestFocus(FocusTarget(blockID: first.id, selection: nil))
                 }
             }
@@ -266,7 +270,7 @@ final class DocumentStore: Document {
 
     func insertBlockBelowFocused() {
         guard let current = focusedBlockID else {
-            insertBlock(at: document.blocks.count)
+            insertBlock(at: shownChapterRange?.upperBound ?? document.blocks.count)
             return
         }
         let clock = clock
@@ -280,7 +284,7 @@ final class DocumentStore: Document {
     /// the end of a block, the chapter starts below it instead; with no focus (or on the
     /// shelf), at the end of the document.
     func newChapter() {
-        var index = document.blocks.count
+        var index = shownChapterRange?.upperBound ?? document.blocks.count
         if let id = focusedBlockID, let loc = document.location(of: id), loc.list == .active {
             let length = (document.blocks[loc.index].currentVersion.text as NSString).length
             let atEnd = isEditing && length > 0 && NSMaxRange(selection) >= length
@@ -324,6 +328,7 @@ final class DocumentStore: Document {
         guard let loc = document.location(of: blockID) else { return }
         let editing = isEditing
         let clock = clock
+        if blockID == shownChapterID { shownChapterID = nil }          // its blocks join another chapter
         guard perform("Move to Trash", { $0.moveToTrash(blockID: blockID, clock: clock) ? true : nil }) != nil else { return }
         focusNeighbour(ofRemoved: loc, editing: editing)
     }
@@ -332,7 +337,9 @@ final class DocumentStore: Document {
     private func focusNeighbour(ofRemoved loc: BlockLocation, editing: Bool, reveal: Bool = true) {
         let list = loc.list == .active ? document.blocks : document.parked
         let fallback = list.isEmpty ? document.blocks : list
-        if let next = fallback[safe: min(loc.index, fallback.count - 1)] {
+        var index = min(loc.index, fallback.count - 1)
+        if loc.list == .active, let range = shownChapterRange { index = min(index, range.upperBound - 1) }
+        if let next = fallback[safe: index] {
             focusedBlockID = nil
             requestFocus(FocusTarget(blockID: next.id, selection: nil, editing: editing), reveal: reveal)
         }
@@ -341,6 +348,9 @@ final class DocumentStore: Document {
     func moveFocusedBlock(by delta: Int) {
         guard let id = focusedBlockID else { return }
         let clock = clock
+        // With one chapter shown, blocks stay inside it: they would vanish otherwise.
+        if let range = shownChapterRange, let loc = document.location(of: id),
+           isFocusedBlockChapter || !range.dropFirst().contains(loc.index + delta) { return }
         let noun = isFocusedBlockChapter ? "Chapter" : "Block"
         guard perform(delta < 0 ? "Move \(noun) Up" : "Move \(noun) Down", {
             $0.moveBlock(blockID: id, by: delta, clock: clock) ? true : nil
@@ -372,7 +382,7 @@ final class DocumentStore: Document {
         }) != nil else { return }
         if parking {
             // Something took its place on screen, so no scrolling; only after the last block go to the one above.
-            focusNeighbour(ofRemoved: loc, editing: isEditing, reveal: loc.index >= document.blocks.count)
+            focusNeighbour(ofRemoved: loc, editing: isEditing, reveal: loc.index >= shownChapterRange?.upperBound ?? document.blocks.count)
         } else {
             requestFocus(FocusTarget(blockID: id, selection: nil, editing: isEditing))
         }
@@ -384,8 +394,9 @@ final class DocumentStore: Document {
         let clock = clock
         let name = document.block(id: blockID)?.isChapter == true ? "Move Chapter" : from.list == list ? "Move Block" : (list == .parked ? "Park Block" : "Unpark Block")
         guard perform(name, { $0.moveBlock(blockID: blockID, to: list, at: index, clock: clock) ? true : nil }) != nil else { return }
-        // Dropped into the collapsed shelf: the focus can't stay on a block that isn't shown.
-        if from.list == .active, list == .parked, !showsParkedShelf, focusedBlockID == blockID {
+        // Dropped into the collapsed shelf or a hidden chapter: the focus can't stay on a
+        // block that isn't shown.
+        if from.list == .active, focusedBlockID == blockID, !navigationOrder.contains(where: { $0.id == blockID }) {
             focusNeighbour(ofRemoved: from, editing: isEditing, reveal: false)
         }
     }
@@ -455,7 +466,7 @@ final class DocumentStore: Document {
     }
 
     func pasteAsBlocks(_ text: String) {
-        let after = focusedBlockID
+        let after = focusedBlockID ?? shownChapterRange.flatMap { document.blocks[$0].last?.id }
         let clock = clock
         guard let ids = perform("Paste as Blocks", { doc -> [UUID]? in
             let ids = doc.insertBlocks(fromText: text, after: after, clock: clock)
@@ -653,6 +664,7 @@ final class DocumentStore: Document {
                 : (matches.last { key($0) < start } ?? matches[matches.count - 1])
         }
         findCurrent = target
+        leaveShownChapter(for: target.blockID)
         if target.list == .parked { showsParkedShelf = true }
         findReveal = FindReveal(match: target)
     }
@@ -671,9 +683,56 @@ final class DocumentStore: Document {
         return !list[loc.index].isChapter && list[safe: loc.index - 1]?.isChapter == false
     }
 
-    /// Blocks in canvas order: active, then the shelf when it is open.
+    /// Blocks in canvas order: active, then the shelf when it is open; or just the shown chapter.
     var navigationOrder: [Block] {
-        showsParkedShelf ? document.blocks + document.parked : document.blocks
+        showsParkedShelf ? canvasBlocks + canvasParked : canvasBlocks
+    }
+
+    // MARK: - Showing one chapter (SPEC §11)
+
+    /// The active blocks on the canvas while only one chapter is shown, else `nil`.
+    var shownChapterRange: Range<Int>? { shownChapterID.flatMap { document.chapterRange(headingID: $0) } }
+
+    var canvasBlocks: [Block] { shownChapterRange.map { Array(document.blocks[$0]) } ?? document.blocks }
+    var canvasParked: [Block] { shownChapterRange == nil ? document.parked : [] }
+
+    /// The chapter the focused block is in.
+    private var focusedChapterID: UUID? {
+        guard let id = focusedBlockID, let loc = document.location(of: id), loc.list == .active else { return nil }
+        return document.chapterHeading(at: loc.index)?.id
+    }
+
+    var canToggleShownChapter: Bool { !isReadMode && (shownChapterRange != nil || focusedChapterID != nil) }
+
+    /// Shows only the given chapter (default: the focused block's), or everything again if
+    /// that chapter is already shown alone.
+    func toggleShownChapter(_ headingID: UUID? = nil) {
+        if shownChapterRange != nil, headingID == nil || headingID == shownChapterID {
+            let heading = shownChapterID
+            shownChapterID = nil
+            // Stay where you were in the whole document.
+            if let focus = currentFocusTarget {
+                requestFocus(focus)
+            } else if let heading {
+                moveReveal = MoveReveal(blockID: heading)
+            }
+            return
+        }
+        guard let id = headingID ?? focusedChapterID, document.chapterRange(headingID: id) != nil else { return }
+        shownChapterID = id
+        if let focus = currentFocusTarget, navigationOrder.contains(where: { $0.id == focus.blockID }) {
+            requestFocus(focus)
+        } else {
+            requestFocus(FocusTarget(blockID: id, selection: nil, editing: false))
+        }
+    }
+
+    /// Going to a block outside the shown chapter shows that block's chapter instead, or the
+    /// whole document if it has none.
+    private func leaveShownChapter(for blockID: UUID) {
+        guard let range = shownChapterRange, let loc = document.location(of: blockID),
+              loc.list == .parked || !range.contains(loc.index) else { return }
+        shownChapterID = loc.list == .active ? document.chapterHeading(at: loc.index)?.id : nil
     }
 
     /// Focus the previous (-1) or next (+1) block; the cursor lands at the end of its text.
@@ -714,6 +773,7 @@ final class DocumentStore: Document {
     }
 
     func requestFocus(_ target: FocusTarget, reveal: Bool = true) {
+        leaveShownChapter(for: target.blockID)
         focusRequest = FocusRequest(target: target, reveal: reveal)
     }
 

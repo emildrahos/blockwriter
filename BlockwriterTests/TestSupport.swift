@@ -41,14 +41,16 @@ enum TestSupport {
     /// The canvas state the app would build (fixed style, default editor settings).
     static func state(_ store: DocumentStore, style: TextStyle = TextStyle(typeface: .sans, size: 15),
                       typewriter: Bool = false) -> CanvasState {
-        CanvasState(blocks: store.document.blocks, focusedBlockID: store.focusedBlockID,
+        CanvasState(blocks: store.canvasBlocks, focusedBlockID: store.focusedBlockID,
                     isEditing: store.isEditing, focusRequest: store.focusRequest,
                     style: style, editable: !store.isReadOnly,
                     hideAllReferences: store.document.settings.hideAllReferences,
-                    parked: store.document.parked, showsParked: store.showsParkedShelf,
+                    parked: store.canvasParked, showsParked: store.showsParkedShelf,
                     focusMode: store.isFocusMode, typewriter: typewriter,
                     findMatches: store.findMatches, findCurrent: store.findCurrent,
-                    findReveal: store.findReveal, moveReveal: store.moveReveal)
+                    findReveal: store.findReveal, moveReveal: store.moveReveal,
+                    shownChapterID: store.shownChapterRange == nil ? nil : store.shownChapterID,
+                    firstIndex: store.shownChapterRange?.lowerBound ?? 0)
     }
 
 }

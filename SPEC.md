@@ -349,6 +349,7 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 | Merge with next block | ⇧⌘J |
 | Duplicate block | ⌘D |
 | New chapter | ⇧⌘Return |
+| Show only this chapter / whole document | ⌥⌘F |
 | New blank version | ⌥⌘N |
 | Duplicate as new version | ⇧⌥⌘N (was ⌥⌘D, see §11) |
 | Previous / next version | ⌥⌘[ / ⌥⌘] |
@@ -561,6 +562,8 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Outline:** chapters are bold rows with a chevron and block count, their blocks indented below; closing one is window state. A closed chapter is highlighted when it holds the focus; dropping right below its heading puts a block at its end.
 - **Final copy:** titles appear in read mode, plain text and Markdown (`## Title`). Titles count in words and characters, not in blocks or versions. The inspector shows a chapter's blocks and words.
 - **Import and Paste as Blocks:** `# Title` and `## Title` lines become chapters; deeper headings stay text. On the shelf they become ordinary blocks.
+- **Floating title:** once a chapter's heading has scrolled out of view, its title fades in at the top of the left margin (12 pt, faint, right-aligned to the blocks), stands still while the chapter's text moves past, and is pushed out by the chapter's last block. It follows what is on screen, not the cursor. Clicking it scrolls back to the heading; the cursor stays. Nothing shows above the first chapter. In documents with chapters the left margin is always at least 136 pt (a narrow window moves the column off centre, Full width leaves it free); long titles wrap, at most five lines. Focus mode dims it.
+- **Show only one chapter** (⌥⌘F, View menu; the eye button beside a heading and on its outline row): the canvas shows just that chapter, without the shelf. Window state, not saved, no undo step; read mode, export and statistics still cover the whole document. ⌥⌘F again, the filled eye, or "Show Whole Document" below the last block brings everything back at the same place. Navigation, moving and canvas drops stay inside the chapter. Going to a block elsewhere (outline, find, undo) shows that block's chapter instead, or the whole document if it has none. Deleting the heading ends it.
 - **File format 2** adds the optional `kind`. Documents without chapters are still written as format 1, so older app versions can edit them; ones with chapters open read-only there.
 
 ### Writing tools (M5b)

@@ -126,7 +126,8 @@ struct SidebarView: View {
         // A closed chapter stands in for the focused block inside it.
         let holdsFocus = isCollapsed && store.focusedBlockID.map(row.hiddenIDs.contains) == true
         return ChapterRow(title: row.block.outlineTitle, count: row.chapterCount, label: row.block.label,
-                          isCollapsed: isCollapsed) {
+                          isCollapsed: isCollapsed, isHovered: hoveredID == id,
+                          isShownAlone: store.shownChapterID == id, showAlone: { store.toggleShownChapter(id) }) {
             withAnimation(.easeInOut(duration: 0.18)) { _ = collapsedChapters.formSymmetricDifference([id]) }
         }
         .contentShape(Rectangle())
@@ -226,6 +227,9 @@ private struct ChapterRow: View {
     let count: Int
     let label: BlockLabel?
     let isCollapsed: Bool
+    let isHovered: Bool
+    let isShownAlone: Bool
+    let showAlone: () -> Void
     let toggle: () -> Void
 
     var body: some View {
@@ -249,6 +253,16 @@ private struct ChapterRow: View {
                 Circle().fill(Color(nsColor: Theme.label(label))).frame(width: 6, height: 6)
             }
             Spacer(minLength: 4)
+            if isHovered || isShownAlone {
+                Button(action: showAlone) {
+                    Image(systemName: isShownAlone ? "eye.fill" : "eye")
+                        .font(.system(size: 11))
+                        .foregroundStyle(isShownAlone ? Color.accent : Color.inkSecondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(isShownAlone ? "Show the whole document (⌥⌘F)" : "Show only this chapter (⌥⌘F)")
+            }
             Text("\(count)")
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(Color.inkFaint)

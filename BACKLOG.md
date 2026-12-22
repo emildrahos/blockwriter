@@ -6,9 +6,7 @@ Ideas and planned work beyond v1. **SPEC.md** describes what the app does and re
 
 ## Next
 
-### Chapters, step 2
-- **Floating chapter title:** in the left margin near the top of the window, small and faint. Fades in once the chapter's heading has scrolled out of view, stays while its text moves past, stops at the chapter's last block and scrolls away with it. Click = back to the start of the chapter. Follows what is on screen, not the cursor. The margin is always kept wide enough for it; long titles wrap.
-- **Focus on one chapter:** a button on the heading hides everything else on the canvas until turned off.
+Nothing decided yet.
 
 ## Later
 
@@ -41,6 +39,7 @@ Nothing yet.
 
 ## Done
 
+- **Floating chapter title** in the left margin and **showing only one chapter** (⌥⌘F) (2026-12-22; SPEC §11, Chapters).
 - **Chapters** (2026-12-22): headings on the page, collapsible outline, read mode, export and import (SPEC §11, Chapters).
 - **Backspace deletes the selected block** (2026-12-22), replacing ⇧⌘⌫.
 - **Duplicate block** with ⌘D (2026-12-22): the current text as a fresh v1 (SPEC §11, Shortcuts).
