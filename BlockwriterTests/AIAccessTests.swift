@@ -66,7 +66,7 @@ struct AIAccessTests {
         defer { Preferences.shared.allowsAIAccess = false; Preferences.shared.allowsAIVersions = false }
         let document = try await open("## Uvod\n\nPrilis zlutoucky kun\n\nupel dabelske ody\n\nBeze zmeny")
         defer { document.close() }
-        let store = try #require((NSApp.windows.compactMap { Self.canvas(in: $0.contentView)?.store }.first { $0.title.hasPrefix("claude-") && $0.document.blocks.count == 4 }))
+        let store = try #require(Self.canvas(in: document.windowControllers.first?.window?.contentView)?.store)
 
         let text = try #require(await ask(ToolCall(tool: Tools.readDocument), path)).text
         let read = text.matches(of: /<block id="(\w+)" rev="(\w+)"[^>]*>\n(.*)\n/).map { (String($0.1), String($0.2), String($0.3)) }
@@ -127,13 +127,16 @@ struct AIAccessTests {
         #expect(views[1].versionControl.title == "v1" && views[1].versionControl.alphaValue == 0)
         #expect(views[0].presentation.reference == nil)
 
-        // Selected (not editing): the user's own text shows below.
+        // Only selected: no reference. Editing: the user's own text shows below.
         store.focusDidChange(to: id, editing: false)
+        TestSupport.sync(scroll, store)
+        #expect(views[0].presentation.reference == nil)
+        store.focusDidChange(to: id, editing: true)
         TestSupport.sync(scroll, store)
         #expect(views[0].presentation.reference?.text == "Prilis zlutoucky kun")
         TestSupport.step(undo) { store.switchFocusedVersion(by: -1) }
         TestSupport.sync(scroll, store)
-        #expect(views[0].versionControl.title == "v1 / 2" && views[0].presentation.reference == nil)
+        #expect(views[0].versionControl.title == "v1 / 2" && views[0].presentation.reference?.number == 2)
     }
 
     @Test func theAppCarriesTheHelperAndTheExtension() throws {

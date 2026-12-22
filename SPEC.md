@@ -574,7 +574,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **What the AI app gets:** the list of open documents; a document's chapters and blocks with their current text, unsaved changes included, in parts of about 50,000 characters; all versions of a block; parked blocks only when asked for. Never the private notes or the Trash.
 - **AI versions: "Let AI apps add new versions"**, a separate switch, off by default, only together with reading; the footer then says "AI can add versions". The AI app can add new versions of blocks and nothing else: it can't replace, delete or move anything, or change chapter titles.
   - An AI version is based on the version the AI read, becomes current, and is marked **AI** (`Version.author = "ai"`, left out for the user's own versions) in the margin (always visible, not only on hover), outline, version menu and inspector. The mark stays when the user edits the version.
-  - The user's text stays as the version before. It shows as the reference while the block is edited and, for AI versions, also while the block is selected (unless references are hidden).
+  - The user's text stays as the version before. It shows as the reference like for any other version: by default only while the block is edited, not while it is only selected (user request).
   - One request = one undo step, however many blocks. Undo with nothing focused no longer starts editing the first block.
   - Every block is read with a `rev`; a change is refused if the text or the chosen version is different by then. Blocks that can't be changed are skipped and reported, the rest are added.
   - For adding accents only, the AI app can ask for a strict check: a block where anything besides accents changed is refused.

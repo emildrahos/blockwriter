@@ -53,6 +53,9 @@ final class DocumentStore: Document {
     }
     /// When the document last changed (any edit, structure change, undo); autosave waits for a pause.
     @ObservationIgnored private(set) var lastChangeAt = Date.distantPast
+    /// How often a file's content was put in. The canvas can appear before the first time, while the
+    /// store still holds the empty document it starts with.
+    @ObservationIgnored private(set) var loadCount = 0
     /// Set when the file was written by a newer app; the document is then read-only.
     private(set) var newerSchemaVersion: Int?
 
@@ -128,6 +131,7 @@ final class DocumentStore: Document {
 
     func apply(snapshot: sending DecodedDocument, previous: sending DecodedDocument?) async throws {
         document = snapshot.document
+        loadCount += 1
         newerSchemaVersion = snapshot.newerSchemaVersion
         typingGroup = nil
         noteGroup = nil

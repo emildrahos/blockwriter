@@ -41,6 +41,25 @@ struct OpeningTests {
         #expect(store.focusedBlockID == store.document.blocks[0].id && !store.isEditing)
     }
 
+    /// The canvas can be there before the file's content: no cursor may stay behind in the
+    /// placeholder's empty block.
+    @Test func contentArrivingLateStillStartsUnselected() async throws {
+        let store = DocumentStore(clock: ManualClock())
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = scroll
+        TestSupport.sync(scroll, store)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(store.isEditing)                                  // empty: ready to write
+        let doc = WritingDocument.imported(text: "one\n\ntwo", clock: ManualClock())
+        try await store.apply(snapshot: DecodedDocument(document: doc), previous: nil)
+        store.focusDidChange(to: UUID(), editing: true)           // the placeholder's focus, reported late
+        TestSupport.sync(scroll, store)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(store.focusedBlockID == nil && !store.isEditing && window.firstResponder === scroll.canvas)
+    }
+
     @Test func newDocumentsAreReadyToWrite() async throws {
         let document = try NSDocumentController.shared.openUntitledDocumentAndDisplay(true)
         defer { document.close() }

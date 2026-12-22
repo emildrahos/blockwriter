@@ -92,6 +92,8 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     private var lastFocusToken: UUID?
     private var lastMoveRevealToken: UUID?
     private var didInitialFocus = false
+    private var startedEmpty = false
+    private var startedAtLoad = 0
 
     /// Document index of the first active view (not 0 while one chapter is shown).
     private var firstIndex = 0
@@ -192,10 +194,9 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         ordered.reserveCapacity(state.blocks.count + state.parked.count)
         let shownParked = state.showsParked ? state.parked : []
         for (block, isParked) in state.blocks.map({ ($0, false) }) + shownParked.map({ ($0, true) }) {
-            // By default the reference shows only while the block is being edited (SPEC §11);
-            // for an AI version also while it is selected, to compare it with the user's text.
+            // By default the reference shows only while the block is being edited (SPEC §11).
             let focusedThis = block.id == state.focusedBlockID
-            let shown = state.referenceDisplay.shows(focused: focusedThis, editing: focusedThis && (state.isEditing || block.currentVersion.isAI))
+            let shown = state.referenceDisplay.shows(focused: focusedThis, editing: focusedThis && state.isEditing)
             let presentation = BlockPresentation(block: block, hideAllReferences: state.hideAllReferences || !shown)
             let view: BlockView
             if let existing = remaining.removeValue(forKey: block.id) {
@@ -507,9 +508,14 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     /// On open: a document with text starts at the top with nothing selected; an empty one
     /// has the cursor in its block, ready to write (SPEC §11).
     private func applyInitialFocusIfNeeded() {
-        guard !didInitialFocus, window != nil, let first = activeViews.first else { return }
+        guard window != nil, let first = activeViews.first else { return }
+        // An empty document may only have been waiting for its file: decide again once that is in.
+        let loads = store?.loadCount ?? 0
+        guard !didInitialFocus || (startedEmpty && loads != startedAtLoad) else { return }
         didInitialFocus = true
         let isEmpty = activeViews.count == 1 && first.lastText.isEmpty
+        startedEmpty = isEmpty
+        startedAtLoad = loads
         let request = FocusRequest(target: FocusTarget(blockID: first.blockID, selection: nil), reveal: true)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
