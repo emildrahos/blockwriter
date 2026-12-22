@@ -12,6 +12,8 @@ A calm, native Mac writing app for people who think in pieces.
 
 You write in **blocks**, one thought each. Move them around until the order feels right, and rewrite any of them as often as you like: every **version** is kept. The finished text is simply the version showing in each block, read from top to bottom.
 
+**Small and native:** about 5 MB installed (a 2.6 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac.
+
 ## Features
 
 **Writing in blocks**
@@ -96,7 +98,13 @@ make release    # optimised, zipped build in build/
 
 `Blockwriter.xcodeproj` is generated from `project.yml` and not committed.
 
-Written in Swift 6 with SwiftUI and AppKit, without third-party dependencies:
+Built with:
+- **Swift 6** with strict concurrency checking
+- **SwiftUI** for the windows, sidebar, inspector and settings
+- **AppKit** and **TextKit 2** for the writing page
+- **Swift Testing** for the tests, and **XcodeGen** to generate the project (neither is part of the app)
+
+How the code is organised:
 
 | | |
 |---|---|
@@ -109,3 +117,7 @@ More detail:
 - [SPEC.md](SPEC.md): how the app should behave, and every decision made along the way
 - [BACKLOG.md](BACKLOG.md): what's planned and what's done
 - [CLAUDE.md](CLAUDE.md): architecture and conventions
+
+## Built with Claude
+
+This app was built using [Claude](https://claude.com/claude-code), Anthropic's AI model: the code, tests and documentation were written by Claude, directed and tried out by a human.
