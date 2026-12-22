@@ -1,7 +1,7 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/icon-dark.png">
-    <img src="docs/icon.png" width="64" height="64" align="center" alt="">
+    <img src="docs/icon.png" width="64" height="64" align="absmiddle" alt="">
   </picture>
   Blockwriter
 </h1>
