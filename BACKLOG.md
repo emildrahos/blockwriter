@@ -15,7 +15,7 @@ Ideas and planned work beyond v1. **SPEC.md** describes what the app does and re
 - **Word-count goal** per document
 
 ### Versions & search
-- **Visual diff** between versions
+- **Visual diff** between any two versions (AI versions already mark what changed, SPEC §11)
 - **Search in non-current versions**
 
 ### Text

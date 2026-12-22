@@ -12,7 +12,7 @@ A calm, native Mac writing app for people who think in pieces.
 
 You write in **blocks**, one thought each. Move them around until the order feels right, and rewrite any of them as often as you like: every **version** is kept. The finished text is simply the version showing in each block, read from top to bottom.
 
-**Small and native:** under 6 MB installed (a 2.9 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac unless you let an AI app read it (off by default, see below).
+**Small and native:** under 6 MB installed (a 2.9 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac unless you let an AI app read it (off by default, see [AI access](#ai-access)).
 
 ## Features
 
@@ -40,13 +40,8 @@ You write in **blocks**, one thought each. Move them around until the order feel
 - Word counts and writing time, stored only in the document
 
 **AI access, if you want it**
-- Ask Claude about the document you have open: feedback on the whole text, a question about a chapter, a comparison of two versions, or just "this paragraph": it sees which block is selected
-- By default it can only read, and it never sees your private notes or the Trash
-- If you allow it separately, it can add new versions of your blocks and chapter titles, marked *AI*: Czech accents in a text typed without them, for example. It can also add new blocks and chapters. Your own text is kept, and one ⌘Z takes the changes back
-- Keep or reject each change with ✓ and ✕ beside the block; new words are highlighted, removed ones crossed out in the original
-- Off by default. Turn it on in Settings ▸ AI Access, then click *Add to Claude Desktop…* once
-- Other AI apps that can start a local MCP server should work too (*Copy Setup*), but only Claude Desktop has been tried
-- What the AI app reads usually goes to the company behind it: to Anthropic with Claude
+- Let Claude read the open document, suggest new versions of your blocks and add new ones
+- You keep or reject every change, and your own text is never overwritten ([more below](#ai-access))
 
 ## Requirements
 
@@ -62,6 +57,36 @@ make run
 ```
 
 To install it, run `make release`, unzip `build/Blockwriter-<version>-<build>.zip` and move the app to Applications. The app isn't notarized, so on another Mac the first launch has to be allowed in System Settings ▸ Privacy & Security ▸ Open Anyway.
+
+## AI access
+
+Blockwriter has no AI built in. Instead, an AI app on your Mac, such as Claude Desktop, can work with the documents you have open. It's off by default.
+
+**Setting it up**
+1. Move Blockwriter to the Applications folder.
+2. In Settings ▸ AI Access, turn on *Let AI apps read open documents*.
+3. Click *Add to Claude Desktop…* and install the extension. This is needed only once.
+4. If the AI app may also change something, turn on *Let AI apps add versions and blocks*.
+
+Other AI apps that can start a local MCP server should work too (*Copy Setup*), but only Claude Desktop has been tried.
+
+**What you can ask**
+- "What do you think of this paragraph?" The AI app sees which block is selected, and any text marked in it.
+- "Add the missing Czech accents, and change nothing else."
+- "Translate the second chapter into English."
+- "Write another paragraph after this one."
+
+**Checking the changes**
+- A changed block gets a new version marked *AI*, and a new block is marked *AI new*. Beside each, ✓ keeps it and ✕ rejects it.
+- New words are highlighted. While you edit the block, your original shows below with the removed words crossed out. If most of the text changed, as in a translation, nothing is marked.
+- Rejecting a version removes it and brings your text back; a rejected new block goes to the Trash. One ⌘Z takes back everything from one request.
+- The footer shows how many changes are left to check. Click it to go to the next one.
+
+**What an AI app can't do**
+- Delete, replace or move anything, or change a block you've edited since it read it
+- See your private notes or the Trash
+
+What an AI app reads usually goes to the company behind it: to Anthropic with Claude.
 
 ## Keyboard shortcuts
 
