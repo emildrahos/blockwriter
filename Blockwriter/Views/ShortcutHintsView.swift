@@ -1,7 +1,7 @@
 import SwiftUI
 import WritingCore
 
-/// One shortcut in the hint line: keys and what they do right now.
+/// One shortcut in the panel: keys and what they do right now.
 struct ShortcutHint: Equatable, Hashable {
     var keys: String
     var label: String
@@ -13,9 +13,12 @@ struct ShortcutHint: Equatable, Hashable {
 }
 
 /// Which shortcuts to suggest (SPEC §11). Only ones that would do something in the current
-/// state, the most useful first; the last one (the way out) is kept longest when space is short.
+/// state, the most useful first, the way out (esc) last.
 @MainActor
 enum ShortcutHints {
+    /// Always the panel's last line.
+    static let hidePanel = ShortcutHint("⇧⌘K", "Hide this panel")
+
     static func current(_ store: DocumentStore) -> [ShortcutHint] {
         if store.isReadMode { return [ShortcutHint("⌘A", "Select all"), ShortcutHint("esc", "Leave read mode")] }
         if store.isFindVisible {
@@ -71,39 +74,41 @@ enum ShortcutHints {
     }
 }
 
-/// The faint line in the bottom right corner with the shortcuts available right now.
-struct ShortcutHintsView: View {
+/// The floating panel in the bottom right corner of the page with the shortcuts available
+/// right now, one per line. Only informs: clicks and scrolling go through to the page.
+struct ShortcutHintsPanel: View {
     let store: DocumentStore
 
     var body: some View {
-        let hints = ShortcutHints.current(store)
-        // As many as fit on one line; the last one always stays.
-        ViewThatFits(in: .horizontal) {
-            ForEach((0..<max(hints.count, 1)).reversed(), id: \.self) { count in
-                line(Array(hints.dropLast().prefix(count)) + hints.suffix(1))
-            }
+        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
+            ForEach(ShortcutHints.current(store), id: \.self) { row($0) }
+            Rectangle().fill(Color.hairline).frame(height: 1)
+                .gridCellUnsizedAxes(.horizontal)
+                .padding(.vertical, 2)
+            row(ShortcutHints.hidePanel)
         }
         .font(.system(size: 11))
-        .padding(.horizontal, 14)
-        .padding(.bottom, 2)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .frame(height: 22)
-        .background(Color.paper)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 9).fill(Color.paperRaised))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+        .padding(16)
+        .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Available shortcuts")
     }
 
-    private func line(_ hints: [ShortcutHint]) -> some View {
-        HStack(spacing: 14) {
-            ForEach(hints, id: \.self) { hint in
-                HStack(spacing: 4) {
-                    Text(hint.keys).fontWeight(.medium)
-                    Text(hint.label)
-                }
-            }
+    private func row(_ hint: ShortcutHint) -> some View {
+        GridRow {
+            Text(hint.keys)
+                .fontWeight(.medium)
+                .foregroundStyle(Color.inkSecondary)
+                .gridColumnAlignment(.trailing)
+            Text(hint.label)
+                .foregroundStyle(Color.inkFaint)
         }
-        .foregroundStyle(Color.inkFaint)
-        .lineLimit(1)
-        .fixedSize()
     }
 }

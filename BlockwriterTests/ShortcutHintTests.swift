@@ -71,19 +71,36 @@ struct ShortcutHintTests {
         #expect(hints(store).keys.sorted() == ["↑ ↓", "esc"].sorted())
     }
 
-    /// Renders the window with hints when RENDER=1: selected, editing in a narrow window, focus mode.
+    /// ⇧⌘K belongs to the panel alone.
+    @Test func panelShortcutIsUnique() throws {
+        func items(_ menu: NSMenu) -> [NSMenuItem] {
+            menu.update()
+            return menu.items.flatMap { [$0] + ($0.submenu.map(items) ?? []) }
+        }
+        let found = items(try #require(NSApp.mainMenu)).filter {
+            let flags = $0.keyEquivalentModifierMask.intersection([.command, .option, .control, .shift])
+            return ($0.keyEquivalent == "k" && flags == [.command, .shift]) || ($0.keyEquivalent == "K" && flags.contains(.command))
+        }
+        #expect(found.map(\.title) == ["Show Available Shortcuts"])
+    }
+
+    /// Renders the window with the panel when RENDER=1: selected, editing in a narrow window, focus mode, off.
     @Test func renderHints() async throws {
         guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }
         let (store, undo) = try await chapters()
         store.focusDidChange(to: store.document.blocks[1].id, editing: false)
-        for (name, width) in [("hints", 1300.0), ("hints-narrow", 720), ("hints-focus", 1300)] {
-            if name == "hints-narrow" { store.focusDidChange(to: store.document.blocks[1].id, editing: true) }
+        let shown = Preferences.shared.showsShortcutHints
+        defer { Preferences.shared.showsShortcutHints = shown }
+        for (name, width) in [("hints", 1300.0), ("hints-narrow", 720), ("hints-focus", 1300), ("hints-off", 1300)] {
+            Preferences.shared.showsShortcutHints = name != "hints-off"
             if name == "hints-focus" { TestSupport.step(undo) { store.toggleFocusMode() } }
             let host = NSHostingViewFactory.make(store)
             host.frame.size = NSSize(width: width, height: 480)
             let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
             window.contentView = host
             host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+            store.requestFocus(FocusTarget(blockID: store.document.blocks[1].id, selection: nil, editing: name != "hints"))
             try await Task.sleep(for: .milliseconds(300))
             host.layoutSubtreeIfNeeded()
             let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))

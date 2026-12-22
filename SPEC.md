@@ -360,6 +360,7 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 | Bold / italic | ⌘B / ⌘I |
 | Read mode | ⇧⌘E |
 | Focus mode | ⇧⌘F |
+| Show / hide the available shortcuts | ⇧⌘K |
 | Toggle sidebar | ⌃⌘S |
 | Toggle inspector | ⌥⌘I |
 | Find / next / previous | ⌘F / ⌘G / ⇧⌘G |
@@ -567,8 +568,8 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **File format 2** adds the optional `kind`. Documents without chapters are still written as format 1, so older app versions can edit them; ones with chapters open read-only there.
 
 ### Available shortcuts (2026-12-22, user request)
-- A faint line in the bottom right corner, below the footer, shows the shortcuts that do something right now. It follows the state: nothing focused, block selected or being edited, chapter title selected or being edited, find open, read mode, one chapter shown, focus mode (there without the footer), read-only. Shortcuts without effect are left out (e.g. ← → with a single version).
-- It has its own line, so it never covers text. When space is short the less important ones drop out; the way out (esc) stays. On by default; View ▸ Show Available Shortcuts or Settings ▸ Editor turns it off (app-wide).
+- A small floating panel in the bottom right corner of the page, for learning the shortcuts: one per line, only those that do something right now. It follows the state: nothing focused, block selected or being edited, chapter title selected or being edited, find open, read mode, one chapter shown, focus mode, read-only. Shortcuts without effect are left out (e.g. ← → with a single version).
+- ⇧⌘K turns it on and off (also View ▸ Show Available Shortcuts and Settings ▸ Editor); app-wide, remembered, on by default. Its last line says how to hide it. It floats over the page, so in a narrow window it can cover text; clicks and scrolling go through it. (It replaced a line below the footer, same day.)
 - **When a shortcut is added or changed, update `ShortcutHints`.**
 
 ### Writing tools (M5b)

@@ -90,6 +90,13 @@ struct DocumentWindow: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
+            // Below the peeking side panels, so those cover it.
+            .overlay(alignment: .bottomTrailing) {
+                if preferences.showsShortcutHints {
+                    ShortcutHintsPanel(store: store)
+                        .transition(.opacity)
+                }
+            }
             .overlay(alignment: .leading) {
                 if focusMode && store.showsSidebar {
                     EdgePeek(isShown: $peekSidebar, edge: .leading) {
@@ -113,16 +120,13 @@ struct DocumentWindow: View {
             if !focusMode {
                 FooterView(store: store)
             }
-            // Also in focus mode, where the footer is hidden.
-            if preferences.showsShortcutHints {
-                ShortcutHintsView(store: store)
-            }
         }
         // Paper runs up under the toolbar, like Notes' page (no white title-bar band).
         .background { Color.paper.ignoresSafeArea() }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .animation(.easeInOut(duration: 0.2), value: focusMode)
         .animation(.easeOut(duration: 0.15), value: store.isFindVisible)
+        .animation(.easeOut(duration: 0.15), value: preferences.showsShortcutHints)
     }
 
     /// Notes-style grouped toolbar over the editing area: block actions · versions · view.

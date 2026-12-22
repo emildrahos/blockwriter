@@ -114,6 +114,7 @@ struct WritingCommands: Commands {
             Toggle("Show Available Shortcuts", isOn: Binding(
                 get: { Preferences.shared.showsShortcutHints },
                 set: { Preferences.shared.showsShortcutHints = $0 }))
+                .keyboardShortcut("k", modifiers: [.shift, .command])
             Divider()
             Picker("Font", selection: Binding<Typeface?>(
                 get: { Preferences.shared.customFontFamily == nil ? Preferences.shared.typeface : nil },

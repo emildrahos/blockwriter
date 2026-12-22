@@ -128,7 +128,7 @@ struct EditorSettingsView: View {
             }
             Toggle(isOn: $prefs.showsShortcutHints) {
                 Text("Show available shortcuts")
-                Text("A faint line in the bottom right corner that changes with what you're doing.")
+                Text("A floating panel in the bottom right corner that changes with what you're doing (⇧⌘K).")
             }
             Section {
                 Picker(selection: $prefs.referenceDisplay) {
