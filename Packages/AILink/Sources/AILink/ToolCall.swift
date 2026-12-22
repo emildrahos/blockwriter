@@ -11,6 +11,10 @@ public struct ToolCall: Codable, Sendable, Equatable {
     public var includeParked: Bool?
     public var versions: [NewVersion]?
     public var onlyDiacritics: Bool?
+    /// New blocks: their text, and the block they go after or before.
+    public var text: String?
+    public var after: String?
+    public var before: String?
 
     /// A new wording for a block, based on the text with this `rev`.
     public struct NewVersion: Codable, Sendable, Equatable {
@@ -26,7 +30,8 @@ public struct ToolCall: Codable, Sendable, Equatable {
     }
 
     public init(tool: String, document: String? = nil, block: String? = nil, startAt: String? = nil, includeParked: Bool? = nil,
-                versions: [NewVersion]? = nil, onlyDiacritics: Bool? = nil) {
+                versions: [NewVersion]? = nil, onlyDiacritics: Bool? = nil,
+                text: String? = nil, after: String? = nil, before: String? = nil) {
         self.tool = tool
         self.document = document
         self.block = block
@@ -34,6 +39,9 @@ public struct ToolCall: Codable, Sendable, Equatable {
         self.includeParked = includeParked
         self.versions = versions
         self.onlyDiacritics = onlyDiacritics
+        self.text = text
+        self.after = after
+        self.before = before
     }
 }
 
@@ -56,8 +64,9 @@ public enum Tools {
 
     public static let readSelection = "read_selection"
     public static let addVersions = "add_versions"
+    public static let addBlocks = "add_blocks"
 
-    static let names = [listDocuments, readDocument, readSelection, readBlock, addVersions]
+    static let names = [listDocuments, readDocument, readSelection, readBlock, addVersions, addBlocks]
 
     static var definitions: [[String: Any]] {
         let document: [String: Any] = [
@@ -103,6 +112,18 @@ public enum Tools {
                                           + "Blockwriter then refuses any text that differs in more than accents: letters, words, "
                                           + "punctuation, capitals and spacing must stay exactly the same."]],
                  required: ["versions"], readOnly: false),
+            tool(addBlocks, "Add new blocks",
+                 "Adds new text as new blocks, marked as made by AI, in one place of the document. The user keeps or rejects each block. "
+                    + "Use it only when the user asked for new text in the document; to reword existing text use add_versions. "
+                    + "A blank line starts a new block, usually one per paragraph. A line \"## Title\" starts a chapter: everything below it, "
+                    + "up to the next title, then belongs to that chapter. Use ** and * for bold and italic, and no other Markdown. "
+                    + "With neither after nor before, the blocks go to the end of the document. "
+                    + "The user has to allow this in Blockwriter's settings.",
+                 ["document": document,
+                  "text": ["type": "string", "description": "The new text, blocks separated by blank lines."],
+                  "after": ["type": "string", "description": "Block or chapter id the new blocks follow. After a chapter's id = at the start of that chapter."],
+                  "before": ["type": "string", "description": "Block or chapter id the new blocks precede. Before a chapter's id = at the end of the chapter above it."]],
+                 required: ["text"], readOnly: false),
         ]
     }
 

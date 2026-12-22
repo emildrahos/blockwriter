@@ -26,7 +26,7 @@ struct ReviewTests {
 
     @Test func goingThroughThem() async throws {
         let (store, undo, ids) = try await store()
-        #expect(store.focusedBlockID == nil && FooterText.toCheck(3) == "3 AI versions to check")
+        #expect(store.focusedBlockID == nil && FooterText.toCheck(3) == "3 AI changes to check")
         store.stepReview(by: 1); applyFocus(store)
         #expect(store.focusedBlockID == ids[0] && !store.isEditing)
         store.stepReview(by: -1); applyFocus(store)
@@ -106,6 +106,35 @@ struct ReviewTests {
         #expect(highlighted(view.textView).isEmpty && highlighted(view.referenceTextView).isEmpty)
     }
 
+    @Test func newBlocks() async throws {
+        let (store, undo) = try await TestSupport.store(["a", "b"])
+        let a = store.document.blocks[0].id
+        store.focusDidChange(to: a, editing: true)
+        var ids: [UUID] = []
+        TestSupport.step(undo) { ids = (try? store.addAIBlocks("x\n\ny", at: .after(store.document.shortID(a)))) ?? [] }
+        #expect(store.texts == ["a", "x", "y", "b"] && store.focusedBlockID == a && store.isEditing)
+        let scroll = TestSupport.canvas(for: store)
+        #expect(scroll.canvas.blockViews.map(\.versionControl.title) == ["v1", "AI new", "AI new", "v1"])
+        for view in scroll.canvas.blockViews { #expect(view.versionControl.frame.width == view.versionControl.fittingSize.width) }
+        #expect(store.document.blocks.map(OutlineRowModel.badge) == [nil, "AI new", "AI new", nil])
+
+        // Rejecting in the margin leaves the cursor; rejecting the selected one selects its neighbour.
+        let request = store.focusRequest
+        TestSupport.step(undo) { store.rejectAIVersion(blockID: ids[0]) }
+        #expect(store.texts == ["a", "y", "b"] && store.document.trash.count == 1 && store.focusRequest == request)
+        store.focusDidChange(to: ids[1], editing: false)
+        #expect(store.reviewComparison == nil)                          // nothing to compare with
+        TestSupport.step(undo) { store.rejectAIVersion() }
+        #expect(store.texts == ["a", "b"] && store.focusRequest?.target == FocusTarget(blockID: store.document.blocks[1].id, selection: nil, editing: false))
+        undo.undo(); undo.undo()
+        #expect(store.texts == ["a", "x", "y", "b"] && store.document.trash.isEmpty)
+        TestSupport.step(undo) { store.keepAIVersion(blockID: ids[0]) }
+        TestSupport.sync(scroll, store)
+        #expect(scroll.canvas.blockViews[1].versionControl.title == "v1 ✓")
+        undo.undo(); undo.undo()
+        #expect(store.texts == ["a", "b"])                              // both blocks in one step
+    }
+
     private func highlighted(_ view: BlockTextView) -> [String] {
         guard let layout = view.textLayoutManager, let content = layout.textContentManager else { return [] }
         var found: [String] = []
@@ -125,13 +154,14 @@ struct ReviewTests {
         guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }
         let (store, undo, ids) = try await store()
         TestSupport.step(undo) { store.keepAIVersion(blockID: ids[0]) }
+        TestSupport.step(undo) { _ = try? store.addAIBlocks("## Nova kapitola\n\nÚplně nový odstavec od AI.", at: .end) }
         let host = NSHostingViewFactory.make(store)
         host.frame.size = NSSize(width: 1140, height: 560)
         let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         try await Task.sleep(for: .milliseconds(400))
-        store.stepReview(by: -1)
+        store.requestFocus(FocusTarget(blockID: ids[3], selection: nil, editing: false))
         try await Task.sleep(for: .milliseconds(600))
         host.layoutSubtreeIfNeeded()
         let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))

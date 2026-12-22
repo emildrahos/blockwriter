@@ -4,7 +4,7 @@ import Observation
 import OSLog
 import WritingCore
 
-/// Lets AI apps on this Mac read the open documents and, if allowed, add versions (SPEC §11, AI access). Off by default
+/// Lets AI apps on this Mac read the open documents and, if allowed, add versions and blocks (SPEC §11, AI access). Off by default
 /// (`Preferences.allowsAIAccess`). While on, listens on a socket in the app's container for
 /// the helper `blockwriter-mcp`, which the AI app starts; nothing listens while off.
 @Observable
@@ -113,6 +113,8 @@ final class AIAccess {
                 return ToolReply(try store.document.readingVersions(of: block))
             case Tools.addVersions:
                 return addVersions(call, to: store)
+            case Tools.addBlocks:
+                return try addBlocks(call, to: store)
             default:
                 return ToolReply("This version of Blockwriter doesn't know the tool \"\(call.tool)\".", isError: true)
             }
@@ -124,14 +126,37 @@ final class AIAccess {
         }
     }
 
-    private func addVersions(_ call: ToolCall, to store: DocumentStore) -> ToolReply {
+    /// Why the document can't be changed, if so.
+    private func refusal(for store: DocumentStore) -> ToolReply? {
         guard Preferences.shared.allowsAIVersions else {
-            return ToolReply("The user hasn't allowed changes. They can turn on Settings ▸ AI Access ▸ \"Let AI apps add new versions\" in Blockwriter. "
+            return ToolReply("The user hasn't allowed changes. They can turn on Settings ▸ AI Access ▸ \"Let AI apps add versions and blocks\" in Blockwriter. "
                              + "Until then, suggest the changes in your answer.", isError: true)
         }
         guard !store.isReadOnly else {
             return ToolReply("This document was made by a newer version of Blockwriter and can't be changed.", isError: true)
         }
+        return nil
+    }
+
+    private func addBlocks(_ call: ToolCall, to store: DocumentStore) throws(WritingDocument.ReadingError) -> ToolReply {
+        if let refusal = refusal(for: store) { return refusal }
+        let place: AIBlockPlace
+        switch (call.after, call.before) {
+        case (nil, nil): place = .end
+        case (let after?, nil): place = .after(after)
+        case (nil, let before?): place = .before(before)
+        default: return ToolReply("Give either \"after\" or \"before\", not both. Nothing was added.", isError: true)
+        }
+        let ids = try store.addAIBlocks(call.text ?? "", at: place)
+        guard !ids.isEmpty else { return ToolReply("\"text\" is empty. Nothing was added.", isError: true) }
+        let lines = ids.compactMap { store.document.block(id: $0) }.map { block in
+            "\(store.document.shortID(block.id)): \(block.isChapter ? "chapter" : "block"), rev \(block.currentVersion.revision), \"\(block.outlineTitle.prefix(40))\""
+        }
+        return ToolReply((["Added \(ids.count) \(ids.count == 1 ? "block" : "blocks"), in this order:"] + lines).joined(separator: "\n"))
+    }
+
+    private func addVersions(_ call: ToolCall, to store: DocumentStore) -> ToolReply {
+        if let refusal = refusal(for: store) { return refusal }
         guard let versions = call.versions, !versions.isEmpty else { return ToolReply("\"versions\" is empty.", isError: true) }
         let outcomes = store.addAIVersions(versions.map { AIVersionRequest(block: $0.block, rev: $0.rev, text: $0.text) },
                                            onlyDiacritics: call.onlyDiacritics ?? false)

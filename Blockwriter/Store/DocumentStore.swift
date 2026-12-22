@@ -580,6 +580,16 @@ final class DocumentStore: Document {
         return outcomes
     }
 
+    /// Adds blocks from a connected AI app as one undo step. The focus stays where it is.
+    func addAIBlocks(_ text: String, at place: AIBlockPlace) throws(WritingDocument.ReadingError) -> [UUID] {
+        // On a copy first: `perform` can't pass the error on.
+        var changed = document
+        let ids = try changed.addAIBlocks(text, at: place, focused: focusedBlockID, clock: clock)
+        guard !ids.isEmpty else { return [] }
+        perform(ids.count == 1 ? "AI Block" : "AI Blocks") { $0 = changed; return true }
+        return ids
+    }
+
     /// Previous (-1) / next (+1) version of the focused block (⌥⌘[ / ⌥⌘]).
     func switchFocusedVersion(by delta: Int) {
         guard let id = focusedBlockID else { return }
@@ -782,18 +792,24 @@ final class DocumentStore: Document {
 
     /// Default: the focused block.
     func keepAIVersion(blockID: UUID? = nil) {
-        decide("Keep AI Version", blockID, isKept: true) { $0.keepAIVersion(blockID: $1) }
+        decide("Keep AI Change", blockID, isKept: true) { $0.keepAIVersion(blockID: $1) }
     }
 
     func rejectAIVersion(blockID: UUID? = nil) {
         let clock = clock
-        decide("Reject AI Version", blockID, isKept: false) { $0.rejectAIVersion(blockID: $1, clock: clock) }
+        decide("Reject AI Change", blockID, isKept: false) { $0.rejectAIVersion(blockID: $1, clock: clock) }
     }
 
     /// One undo step. The focus stays where it is.
     private func decide(_ name: String, _ blockID: UUID?, isKept: Bool, _ body: (inout WritingDocument, UUID) -> Bool) {
-        guard let id = blockID ?? focusedBlockID, perform(name, { body(&$0, id) ? true : nil }) != nil,
-              let block = document.block(id: id) else { return }
+        guard let id = blockID ?? focusedBlockID, let location = document.location(of: id),
+              perform(name, { body(&$0, id) ? true : nil }) != nil else { return }
+        guard let block = document.block(id: id) else {
+            // A new block, rejected: it is in the Trash now.
+            if id == shownChapterID { shownChapterID = nil }
+            if id == focusedBlockID { focusNeighbour(ofRemoved: location, editing: false) }
+            return
+        }
         aiDecisions[id] = AIDecision(versionID: block.currentVersionID, isKept: isKept)
         // The text under the cursor was replaced: put the cursor at its end, like switching versions.
         if !isKept, id == focusedBlockID, isEditing, !isFindVisible {
@@ -803,7 +819,7 @@ final class DocumentStore: Document {
 
     func keepAllAIVersions() {
         let ids = blocksToReview
-        guard perform("Keep All AI Versions", { $0.keepAllAIVersions() > 0 ? true : nil }) != nil else { return }
+        guard perform("Keep All AI Changes", { $0.keepAllAIVersions() > 0 ? true : nil }) != nil else { return }
         for id in ids {
             if let block = document.block(id: id) { aiDecisions[id] = AIDecision(versionID: block.currentVersionID, isKept: true) }
         }

@@ -228,25 +228,25 @@ struct WritingCommands: Commands {
 
             Divider()
 
-            // Checking AI versions (SPEC §11, AI access).
-            Button("Next AI Version to Check") { store?.stepReview(by: 1) }
+            // Checking AI versions and blocks (SPEC §11, AI access).
+            Button("Next AI Change to Check") { store?.stepReview(by: 1) }
                 .keyboardShortcut(.rightArrow, modifiers: [.option, .command])
-                .disabled(!hasAIVersionsToCheck)
-            Button("Previous AI Version to Check") { store?.stepReview(by: -1) }
+                .disabled(!hasAIChangesToCheck)
+            Button("Previous AI Change to Check") { store?.stepReview(by: -1) }
                 .keyboardShortcut(.leftArrow, modifiers: [.option, .command])
-                .disabled(!hasAIVersionsToCheck)
-            Button("Keep AI Version") { store?.keepAIVersion() }
+                .disabled(!hasAIChangesToCheck)
+            Button("Keep AI Change") { store?.keepAIVersion() }
                 .keyboardShortcut("k", modifiers: [.option, .command])
                 .disabled(!canEdit || store?.blockUnderReview == nil)
-            Button("Reject AI Version") { store?.rejectAIVersion() }
+            Button("Reject AI Change") { store?.rejectAIVersion() }
                 .keyboardShortcut(.delete, modifiers: [.option, .command])
                 .disabled(!canEdit || store?.blockUnderReview == nil)
-            Button("Keep All AI Versions") { store?.keepAllAIVersions() }
-                .disabled(!canEdit || !hasAIVersionsToCheck)
+            Button("Keep All AI Changes") { store?.keepAllAIVersions() }
+                .disabled(!canEdit || !hasAIChangesToCheck)
         }
     }
 
-    private var hasAIVersionsToCheck: Bool { store.map { !$0.isReadOnly && !$0.blocksToReview.isEmpty } ?? false }
+    private var hasAIChangesToCheck: Bool { store.map { !$0.isReadOnly && !$0.blocksToReview.isEmpty } ?? false }
 
     private var canCreateVersion: Bool {
         canEditFocused && store?.focusedBlock?.currentVersion.isPristineEmpty == false

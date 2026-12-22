@@ -26,6 +26,8 @@ struct BlockPresentation: Equatable {
     var isChapter = false
     /// The current version was added by an AI app and isn't checked yet (SPEC §11, AI access).
     var isAI = false
+    /// The whole block is new, not just a version.
+    var isNewFromAI = false
     /// Decided since the document was opened: kept (`true`) or rejected.
     var isAIKept: Bool?
 
@@ -47,6 +49,7 @@ struct BlockPresentation: Equatable {
         label = block.label
         isChapter = block.isChapter
         isAI = current.needsReview
+        isNewFromAI = block.isNewFromAI
         if !isAI, let decision, decision.versionID == current.id { isAIKept = decision.isKept }
         hasNote = !block.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -324,7 +327,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     private func applyChrome(_ p: BlockPresentation) {
         let markChanged = versionControl.isAI != p.isAI || versionControl.isKept != p.isAIKept
-        versionControl.update(number: p.versionNumber, count: p.versionCount, isAI: p.isAI, isKept: p.isAIKept,
+        versionControl.update(number: p.versionNumber, count: p.versionCount, isAI: p.isAI, isNew: p.isNewFromAI, isKept: p.isAIKept,
                               canStepBack: p.canStepBack, canStepForward: p.canStepForward)
         if markChanged { updateControls(animated: false) }
         if let reference = p.reference {
@@ -672,7 +675,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 // MARK: - Version control
 
 /// `‹ v2 / 3 ›` in the block's right margin (SPEC §4). The arrows step through versions; the
-/// number opens the version menu. A version added by an AI app shows `AI v2 ✓ ✕` until it is kept
+/// number opens the version menu. A version added by an AI app shows `AI v2 ✓ ✕` (`AI new ✓ ✕` for a new block) until it is kept
 /// or rejected, then `‹ v2 ✓ ›` or `v1 ✕` until the document is closed. Never takes focus. Drawn
 /// as one view (no subviews) so 300 blocks stay cheap to create.
 final class VersionControlView: NSView {
@@ -706,11 +709,11 @@ final class VersionControlView: NSView {
     override var acceptsFirstResponder: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func update(number n: Int, count: Int, isAI: Bool, isKept: Bool?, canStepBack: Bool, canStepForward: Bool) {
+    func update(number n: Int, count: Int, isAI: Bool, isNew: Bool, isKept: Bool?, canStepBack: Bool, canStepForward: Bool) {
         self.isAI = isAI
         self.isKept = isKept
         if isAI {
-            title = "AI v\(n)"
+            title = isNew ? "AI new" : "AI v\(n)"
         } else if let isKept {
             title = "v\(n) " + (isKept ? "✓" : "✕")
         } else {
@@ -724,9 +727,9 @@ final class VersionControlView: NSView {
         setFrameSize(NSSize(width: width, height: Self.height))
         removeAllToolTips()
         if isAI {
-            addToolTip(titleRect, owner: "Added by an AI app, not checked yet" as NSString, userData: nil)
+            addToolTip(titleRect, owner: (isNew ? "New block from an AI app, not checked yet" : "Added by an AI app, not checked yet") as NSString, userData: nil)
             addToolTip(keepRect, owner: "Keep (⌥⌘K)" as NSString, userData: nil)
-            addToolTip(rejectRect, owner: "Reject: go back to your text (⌥⌘⌫)" as NSString, userData: nil)
+            addToolTip(rejectRect, owner: (isNew ? "Reject: move to the Trash (⌥⌘⌫)" : "Reject: go back to your text (⌥⌘⌫)") as NSString, userData: nil)
         } else {
             toolTip = isKept.map { $0 ? "Versions · AI version kept" : "Versions · AI version rejected" } ?? "Versions"
         }

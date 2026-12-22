@@ -74,9 +74,9 @@ enum FooterText {
     /// Shown while the shortcuts panel is hidden: how to get it back.
     static let showShortcuts = "Shortcuts ⇧⌘K"
     /// Shown while AI apps can read the open documents.
-    static func aiAccess(canAddVersions: Bool) -> String { canAddVersions ? "AI can add versions" : "AI can read" }
+    static func aiAccess(canAddVersions: Bool) -> String { canAddVersions ? "AI can add text" : "AI can read" }
 
-    static func toCheck(_ n: Int) -> String { plural(n, "AI version", "AI versions") + " to check" }
+    static func toCheck(_ n: Int) -> String { plural(n, "AI change", "AI changes") + " to check" }
 
     static func plural(_ n: Int, _ one: String, _ many: String) -> String {
         "\(n.formatted()) \(n == 1 ? one : many)"

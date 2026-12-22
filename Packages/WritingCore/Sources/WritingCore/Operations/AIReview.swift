@@ -34,9 +34,10 @@ extension WritingDocument {
     }
 
     /// Removes the block's unchecked AI version, with any edits made to it, and shows the
-    /// version it was made from.
+    /// version it was made from. A block that is new as a whole goes to the Trash.
     @discardableResult
     public mutating func rejectAIVersion(blockID: UUID, clock: any WallClock) -> Bool {
+        if block(id: blockID)?.isNewFromAI == true { return moveToTrash(blockID: blockID, clock: clock) }
         let done = updateBlock(id: blockID) { block -> Bool in
             let rejected = block.currentVersion
             guard rejected.needsReview, let base = block.reviewBase, base.id != rejected.id else { return false }

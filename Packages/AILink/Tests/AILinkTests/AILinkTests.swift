@@ -36,9 +36,9 @@ struct MCPServerTests {
     @Test func toolsAreCallable() throws {
         let list = try result(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#)
         let tools = try #require(list["tools"] as? [[String: Any]])
-        #expect(tools.compactMap { $0["name"] as? String } == ["list_documents", "read_document", "read_selection", "read_block", "add_versions"])
+        #expect(tools.compactMap { $0["name"] as? String } == ["list_documents", "read_document", "read_selection", "read_block", "add_versions", "add_blocks"])
         let changing = tools.filter { ($0["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool != true }
-        #expect(changing.compactMap { $0["name"] as? String } == ["add_versions"])
+        #expect(changing.compactMap { $0["name"] as? String } == ["add_versions", "add_blocks"])
         let call = try result(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_document","arguments":{"document":"1","start_at":"ab"}}}"#)
         #expect((call["content"] as? [[String: Any]])?.first?["text"] as? String == "read_document 1 ab\nžluťoučký")
         #expect(call["isError"] as? Bool == false)
@@ -58,6 +58,13 @@ struct MCPServerTests {
         #expect(text(good) == "a|1|kůň\nb" && good["isError"] as? Bool == false)
         let bad = try call(#"{"versions":[{"block":"a","rev":"1","text":"x"},{"block":"b","text":"y"}]}"#)
         #expect(text(bad)?.contains("Nothing was changed") == true && bad["isError"] as? Bool == true)
+    }
+
+    @Test func newBlocksArrive() throws {
+        let server = MCPServer(version: "1") { ToolReply("\($0.tool)|\($0.text ?? "-")|\($0.after ?? "-")|\($0.before ?? "-")") }
+        let line = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_blocks","arguments":{"text":"první\n\ndruhý","after":"ab12"}}}"#
+        let reply = try #require(server.reply(to: Data(line.utf8)))
+        #expect(String(decoding: reply, as: UTF8.self).contains(#"add_blocks|první\n\ndruhý|ab12|-"#))
     }
 
     @Test func mistakesGetErrorsNotSilence() throws {

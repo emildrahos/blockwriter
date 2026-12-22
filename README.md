@@ -42,7 +42,7 @@ You write in **blocks**, one thought each. Move them around until the order feel
 **AI access, if you want it**
 - Ask Claude about the document you have open: feedback on the whole text, a question about a chapter, a comparison of two versions, or just "this paragraph": it sees which block is selected
 - By default it can only read, and it never sees your private notes or the Trash
-- If you allow it separately, it can add new versions of your blocks and chapter titles, marked *AI*: Czech accents in a text typed without them, for example. Your own text is kept, and one ⌘Z takes the changes back
+- If you allow it separately, it can add new versions of your blocks and chapter titles, marked *AI*: Czech accents in a text typed without them, for example. It can also add new blocks and chapters. Your own text is kept, and one ⌘Z takes the changes back
 - Keep or reject each change with ✓ and ✕ beside the block; the changed words are highlighted
 - Off by default. Turn it on in Settings ▸ AI Access, then click *Add to Claude Desktop…* once
 - Other AI apps that can start a local MCP server should work too (*Copy Setup*), but only Claude Desktop has been tried
@@ -91,8 +91,8 @@ Press **⇧⌘K** in the app to show or hide a small panel with the shortcuts av
 | Park or unpark | ⇧⌘P |
 | New chapter | ⇧⌘↩ |
 | Show only this chapter | ⌥⌘F |
-| Next / previous AI version to check | ⌥⌘→ / ⌥⌘← |
-| Keep / reject AI version | ⌥⌘K / ⌥⌘⌫ |
+| Next / previous AI change to check | ⌥⌘→ / ⌥⌘← |
+| Keep / reject AI change | ⌥⌘K / ⌥⌘⌫ |
 | Focus mode / read mode | ⇧⌘F / ⇧⌘E |
 | Copy the finished text | ⇧⌥⌘C |
 | Paste as blocks | ⇧⌥⌘V |

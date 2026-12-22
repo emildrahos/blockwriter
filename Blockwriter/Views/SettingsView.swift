@@ -254,8 +254,8 @@ struct AISettingsView: View {
                     Text("An AI app you connect can read the text and all versions of the blocks, and see which block is selected. Your private notes and the Trash are left out.")
                 }
                 Toggle(isOn: $prefs.allowsAIVersions) {
-                    Text("Let AI apps add new versions")
-                    Text("Changes come as new versions of your blocks, marked AI. Your own text stays as the version before, and ⌘Z undoes them. AI apps can't delete, replace or move anything.")
+                    Text("Let AI apps add versions and blocks")
+                    Text("Changes come as new versions of your blocks, or as new blocks, marked AI. You keep or reject each with ✓ ✕, and your own text is never lost. AI apps can't delete, replace or move anything.")
                 }
                 .disabled(!prefs.allowsAIAccess)
                 if case .failed(let reason) = access.status {

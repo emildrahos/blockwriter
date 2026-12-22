@@ -103,6 +103,19 @@ struct AIAccessTests {
         store.undoManager?.redo()
         #expect(store.document.blocks[1].currentVersion.isAI)
 
+        // New blocks, by the same setting.
+        let blocks = ToolCall(tool: Tools.addBlocks, text: "Nový odstavec\n\nDruhý", after: read[1].0)
+        let added = try #require(await ask(blocks, path))
+        #expect(!added.isError && added.text.hasPrefix("Added 2 blocks") && added.text.contains("\"Nový odstavec\""), "\(added.text)")
+        #expect(store.texts == ["Uvod", "Příliš žluťoučký kůň", "úpěl ďábelské ódy", "Nový odstavec", "Druhý", "Beze zmeny"])
+        #expect(try #require(await ask(ToolCall(tool: Tools.addBlocks, text: "x", after: "nope"), path)).text.contains("no block with id"))
+        #expect(try #require(await ask(ToolCall(tool: Tools.addBlocks, text: "x", after: read[0].0, before: read[1].0), path)).isError)
+        #expect(try #require(await ask(ToolCall(tool: Tools.addBlocks), path)).isError)
+        Preferences.shared.allowsAIVersions = false
+        #expect(try #require(await ask(blocks, path)).text.contains("hasn't allowed"))
+        Preferences.shared.allowsAIVersions = true
+        #expect(store.document.blocks.count == 6)
+
         // Where the user is.
         #expect(try #require(await ask(ToolCall(tool: Tools.readSelection), path)).text.contains("No block is selected"))
         store.focusDidChange(to: store.document.blocks[2].id, editing: true)

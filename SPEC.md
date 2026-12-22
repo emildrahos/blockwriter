@@ -353,8 +353,8 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 | New blank version | ⌥⌘N |
 | Duplicate as new version | ⇧⌥⌘N (was ⌥⌘D, see §11) |
 | Previous / next version | ⌘← / ⌘→ on a selected block; ⌥⌘[ / ⌥⌘] also while editing |
-| Next / previous AI version to check | ⌥⌘→ / ⌥⌘← |
-| Keep / reject AI version | ⌥⌘K / ⌥⌘⌫ |
+| Next / previous AI change to check | ⌥⌘→ / ⌥⌘← |
+| Keep / reject AI change | ⌥⌘K / ⌥⌘⌫ |
 | Toggle reference (block) | ⌥⌘R |
 | Hide all references | ⇧⌥⌘R |
 | Park / unpark block | ⇧⌘P (Page Setup/Print removed, see §11) |
@@ -574,13 +574,14 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 
 - **Settings ▸ AI Access ▸ "Let AI apps read open documents"**, off by default. While on, connected AI apps on this Mac can read the documents open in Blockwriter, and the footer says "AI can read". First called "Claude access"; renamed the same day because any app that can start a local MCP server can use it. Tried with Claude Desktop only.
 - **What the AI app gets:** the list of open documents; a document's chapters and blocks with their current text, unsaved changes included, in parts of about 50,000 characters; all versions of a block or chapter title; which block is selected or being edited, and the text marked in it (`read_selection`; without a document id, the frontmost document); parked blocks only when asked for. Never the private notes or the Trash.
-- **AI versions: "Let AI apps add new versions"**, a separate switch, off by default, only together with reading; the footer then says "AI can add versions". The AI app can add new versions of blocks and nothing else: it can't replace, delete or move anything. Chapter titles work the same way; line breaks in a new title become spaces.
+- **AI versions and blocks: "Let AI apps add versions and blocks"**, a separate switch, off by default, only together with reading; the footer then says "AI can add text". The AI app can add new versions of blocks, and new blocks, and nothing else: it can't replace, delete or move anything. Chapter titles work the same way; line breaks in a new title become spaces.
   - An AI version is based on the version the AI read, becomes current, and is marked **AI** (`Version.author = "ai"`, left out for the user's own versions) in the margin (always visible, not only on hover), outline, version menu and inspector. The mark stays when the user edits the version, and goes away once the version is kept in the review; the inspector and version menu keep saying AI.
   - The user's text stays as the version before. It shows as the reference like for any other version: by default only while the block is edited, not while it is only selected (user request).
   - One request = one undo step, however many blocks. Undo with nothing focused no longer starts editing the first block.
   - Every block is read with a `rev`; a change is refused if the text or the chosen version is different by then. Blocks that can't be changed are skipped and reported, the rest are added.
   - For adding accents only, the AI app can ask for a strict check: a block where anything besides accents changed is refused.
   - AI versions don't count as writing: no writing time, no daily words, not in "Written in total", and "Last edit" stays the user's own.
+  - **New blocks** (`add_blocks`): the text is split like Paste as Blocks (blank line = new block, `## Title` = chapter) and goes after or before a given block, or to the end. One request = one undo step; the focus stays. The margin and outline show **AI new**; Reject moves the block to the Trash. The empty block of a new document gives way. On the shelf a title becomes an ordinary block.
 - **Checking AI versions** (user request): keep or reject each in the margin. (It replaced a bar like the find bar, same day: that looked like search, and it had to be closed and found again.)
   - An unchecked AI version shows **AI v2 ✓ ✕** in the block's margin, always visible, in place of the version arrows. After the decision the margin shows a quiet `‹ v2 ✓ ›` or `v1 ✕` until the document is closed (`DocumentStore.aiDecisions`, not saved); undo and switching versions take it away.
   - **✓ Keep** (⌥⌘K): the version counts as checked (`Version.isReviewed`, saved), so "AI" in the margin and outline always means "not checked yet". **✕ Reject** (⌥⌘⌫): the AI version is removed, with any edits made to it, and the version it was made from is shown. Each is one undo step and leaves the focus where it is. Both are in the version menus too, with Keep All AI Versions (one step).

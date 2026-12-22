@@ -125,9 +125,8 @@ struct SidebarView: View {
         let isCollapsed = collapsedChapters.contains(id)
         // A closed chapter stands in for the focused block inside it.
         let holdsFocus = isCollapsed && store.focusedBlockID.map(row.hiddenIDs.contains) == true
-        let version = row.block.currentVersion
         return ChapterRow(title: store.outlineTitle(row.block), count: row.chapterCount, label: row.block.label,
-                          version: row.block.versions.count > 1 ? (version.needsReview ? "AI v" : "v") + "\(version.number)" : nil,
+                          version: OutlineRowModel.badge(row.block),
                           isCollapsed: isCollapsed, isHovered: hoveredID == id,
                           isShownAlone: store.shownChapterID == id, showAlone: { store.toggleShownChapter(id) }) {
             withAnimation(.easeInOut(duration: 0.18)) { _ = collapsedChapters.formSymmetricDifference([id]) }
@@ -283,19 +282,20 @@ private struct ChapterRow: View {
 /// Value snapshot of a row so SwiftUI can skip unchanged rows cheaply.
 struct OutlineRowModel: Equatable {
     var title: String
-    var versionCount: Int
-    /// Number of the current version, shown as a quiet badge when there are several (SPEC §4).
-    var currentNumber: Int
-    /// The current version was added by an AI app and isn't checked yet.
-    var isAI: Bool
+    var badge: String?
     var label: BlockLabel?
 
     init(_ block: Block, title: String) {
         self.title = title
-        versionCount = block.versions.count
-        currentNumber = block.currentVersion.number
-        isAI = block.currentVersion.needsReview
+        badge = Self.badge(block)
         label = block.label
+    }
+
+    /// The current version's number when there are several (SPEC §4); "AI" until it is checked.
+    static func badge(_ block: Block) -> String? {
+        if block.isNewFromAI { return "AI new" }
+        guard block.versions.count > 1 else { return nil }
+        return (block.currentVersion.needsReview ? "AI v" : "v") + "\(block.currentVersion.number)"
     }
 }
 
@@ -314,8 +314,8 @@ private struct OutlineRow: View, Equatable {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
-            if row.versionCount > 1 {
-                Text(row.isAI ? "AI v\(row.currentNumber)" : "v\(row.currentNumber)")
+            if let badge = row.badge {
+                Text(badge)
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(Color.inkFaint)
             }
