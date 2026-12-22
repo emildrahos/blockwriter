@@ -91,6 +91,8 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     static let topMargin: CGFloat = 48
     static let bottomMargin: CGFloat = 160
     static let shelfGap: CGFloat = 28
+    /// Extra space above a chapter heading.
+    static let chapterGap: CGFloat = 30
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
@@ -263,6 +265,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         var frames: [(BlockView, NSRect)] = []
         for (i, view) in blockViews.enumerated() {
             if i == activeCount { y = layoutShelfHeader(at: y, x: x, width: blockWidth) }
+            if view.isChapter, i > 0 { y += Self.chapterGap }
             let height = view.layout(columnWidth: column)
             frames.append((view, NSRect(x: x, y: y, width: blockWidth, height: height)))
             y += height + Self.blockSpacing
@@ -511,6 +514,11 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         store?.leaveEditing()
     }
 
+    func blockRequestsContinue(_ block: BlockView) {
+        syncFocus(from: block)
+        store?.continueFromChapterTitle(block.blockID)
+    }
+
     func blockRequestsVersionStep(_ block: BlockView, by delta: Int) {
         syncFocus(from: block)
         store?.switchVersion(blockID: block.blockID, by: delta)
@@ -611,19 +619,21 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     // MARK: - Drag and drop reordering (SPEC §5.4)
 
     /// Where a drop lands: the list and the index in it, plus the y of the indicator.
-    private func dropTarget(for sender: NSDraggingInfo) -> (list: BlockList, index: Int, y: CGFloat) {
-        let point = convert(sender.draggingLocation, from: nil)
+    /// A chapter lands only between chapters and never on the shelf (`nil`).
+    func dropTarget(at point: NSPoint, dragging id: UUID?) -> (list: BlockList, index: Int, y: CGFloat)? {
         let active = Array(activeViews), parked = Array(parkedViews)
         let gap = Self.blockSpacing / 2
+        let isChapter = id.flatMap { viewsByID[$0] }?.isChapter == true
         if !shelfHeader.isHidden, point.y > shelfHeader.frame.midY {
+            if isChapter { return nil }
             if let i = parked.firstIndex(where: { point.y < $0.frame.midY }) {
                 return (.parked, i, parked[i].frame.minY - gap)
             }
             return (.parked, parked.count, parked.last.map { $0.frame.maxY + gap } ?? shelfHeader.frame.maxY + gap)
         }
-        if let i = active.firstIndex(where: { point.y < $0.frame.midY }) {
-            return (.active, i, active[i].frame.minY - gap)
-        }
+        var index = active.firstIndex { point.y < $0.frame.midY } ?? active.count
+        if isChapter, let store { index = store.document.chapterBoundary(nearest: index) }
+        if active.indices.contains(index) { return (.active, index, active[index].frame.minY - gap) }
         return (.active, active.count, active.last.map { $0.frame.maxY + gap } ?? Self.topMargin)
     }
 
@@ -639,11 +649,15 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard editable, sender.draggingPasteboard.string(forType: .writingBlock) != nil else { return [] }
-        let target = dropTarget(for: sender)
+        guard editable, let string = sender.draggingPasteboard.string(forType: .writingBlock) else { return [] }
+        autoscroll(with: NSApp.currentEvent ?? NSEvent())
+        let point = convert(sender.draggingLocation, from: nil)
+        guard let target = dropTarget(at: point, dragging: UUID(uuidString: string)) else {
+            draggingExited(sender)
+            return []
+        }
         dropTargetValue = (target.list, target.index)
         showDropIndicator(at: target.y)
-        autoscroll(with: NSApp.currentEvent ?? NSEvent())
         return .move
     }
 

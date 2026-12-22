@@ -130,6 +130,9 @@ struct DocumentWindow: View {
             Button { store.insertBlockBelowFocused() } label: { Label("New Block", systemImage: "plus.rectangle") }
                 .help("New Block Below")
                 .disabled(!canEdit)
+            Button { store.newChapter() } label: { Label("New Chapter", systemImage: "bookmark") }
+                .help("New Chapter (⇧⌘↩)")
+                .disabled(!canEdit)
             Button { store.splitFocusedBlock() } label: { Label("Split", systemImage: "scissors") }
                 .help("Split Block at Cursor (⌘↩)")
                 .disabled(!hasFocus)
@@ -170,7 +173,7 @@ struct DocumentWindow: View {
 private struct VersionToolbarMenu: View {
     let store: DocumentStore
 
-    private var block: Block? { store.isReadOnly ? nil : store.focusedBlock }
+    private var block: Block? { store.isReadOnly || store.isFocusedBlockChapter ? nil : store.focusedBlock }
 
     var body: some View {
         Menu {

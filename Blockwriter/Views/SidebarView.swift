@@ -11,11 +11,13 @@ struct SidebarView: View {
     /// Test hook for renders; the Trash starts closed in the app.
     static var trashInitiallyOpen = false
     @State private var hoveredID: UUID?
+    /// Chapters closed in the outline (window state, not saved).
+    @State private var collapsedChapters: Set<UUID> = []
 
     var body: some View {
         List {
             // Header as an ordinary row: no section separators or pinned header bar.
-                SectionHeader(title: "Blocks", count: store.document.blocks.count, isExpanded: $showsBlocks)
+                SectionHeader(title: "Blocks", count: store.document.blocks.count { !$0.isChapter }, isExpanded: $showsBlocks)
                     .dropDestination(for: String.self) { items, _ in
                         drop(items, into: .active, at: store.document.blocks.count)
                         return true
@@ -24,10 +26,17 @@ struct SidebarView: View {
                     .listRowSeparator(.hidden)
                     .padding(.top, 6)
                 if showsBlocks {
-                    ForEach(store.document.blocks) { block in
-                        blockRow(block, parked: false)
+                    let outline = Outline(store.document.blocks, collapsed: collapsedChapters)
+                    ForEach(outline.rows) { row in
+                        if row.block.isChapter {
+                            chapterRow(row)
+                        } else {
+                            blockRow(row.block, parked: false, indented: row.isInChapter)
+                        }
                     }
-                    .dropDestination(for: String.self) { items, index in drop(items, into: .active, at: index) }
+                    .dropDestination(for: String.self) { items, index in
+                        drop(items, into: .active, at: outline.documentIndex(forRow: index))
+                    }
                 }
 
             // Header as an ordinary row: no section separators or pinned header bar.
@@ -111,14 +120,33 @@ struct SidebarView: View {
         .environment(\.defaultMinListRowHeight, 30)
     }
 
-    private func blockRow(_ block: Block, parked: Bool) -> some View {
+    private func chapterRow(_ row: Outline.Row) -> some View {
+        let id = row.block.id
+        let isCollapsed = collapsedChapters.contains(id)
+        // A closed chapter stands in for the focused block inside it.
+        let holdsFocus = isCollapsed && store.focusedBlockID.map(row.hiddenIDs.contains) == true
+        return ChapterRow(title: row.block.outlineTitle, count: row.chapterCount, label: row.block.label,
+                          isCollapsed: isCollapsed) {
+            withAnimation(.easeInOut(duration: 0.18)) { _ = collapsedChapters.formSymmetricDifference([id]) }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { store.focusBlock(id) }
+        .onHover { inside in hover(id, inside) }
+        .draggable(id.uuidString)
+        .listRowBackground(rowBackground(id, focused: holdsFocus || id == store.focusedBlockID))
+        .listRowSeparator(.hidden)
+        .padding(.top, 4)
+    }
+
+    private func blockRow(_ block: Block, parked: Bool, indented: Bool = false) -> some View {
         OutlineRow(row: OutlineRowModel(block), isFocused: block.id == store.focusedBlockID)
+            .padding(.leading, indented ? 14 : 0)
             .opacity(parked && block.id != store.focusedBlockID ? 0.7 : 1)
             .contentShape(Rectangle())
             .onTapGesture { store.focusBlock(block.id) }
             .onHover { inside in hover(block.id, inside) }
             .draggable(block.id.uuidString)
-            .listRowBackground(rowBackground(block.id))
+            .listRowBackground(rowBackground(block.id, focused: block.id == store.focusedBlockID))
             .listRowSeparator(.hidden)
     }
 
@@ -134,8 +162,7 @@ struct SidebarView: View {
 
     /// Focused row: white with a light outline, like the active block on the canvas.
     /// Hovered row: a soft darker tint.
-    private func rowBackground(_ id: UUID) -> some View {
-        let focused = id == store.focusedBlockID
+    private func rowBackground(_ id: UUID, focused: Bool) -> some View {
         let hovered = id == hoveredID && !focused
         return RoundedRectangle(cornerRadius: 6)
             .fill(focused ? Color.activeBlockFill : (hovered ? Color.hairline : Color.clear))
@@ -147,6 +174,85 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
+    }
+}
+
+/// The visible rows of the active blocks: chapters with their blocks, closed ones without.
+struct Outline {
+    struct Row: Identifiable {
+        var block: Block
+        /// Index in the document's active blocks.
+        var index: Int
+        var isInChapter = false
+        /// For a heading: how many blocks its chapter has, and the ones hidden while it is closed.
+        var chapterCount = 0
+        var hiddenIDs: Set<UUID> = []
+        var id: UUID { block.id }
+    }
+
+    private(set) var rows: [Row] = []
+    private let blockCount: Int
+
+    init(_ blocks: [Block], collapsed: Set<UUID>) {
+        blockCount = blocks.count
+        var heading: Int?                        // row of the current chapter
+        for (index, block) in blocks.enumerated() {
+            if block.isChapter {
+                heading = rows.count
+                rows.append(Row(block: block, index: index))
+                continue
+            }
+            if let heading {
+                rows[heading].chapterCount += 1
+                if collapsed.contains(rows[heading].id) {
+                    rows[heading].hiddenIDs.insert(block.id)
+                    continue
+                }
+            }
+            rows.append(Row(block: block, index: index, isInChapter: heading != nil))
+        }
+    }
+
+    /// Dropping before a visible row = before its block; so below a closed chapter's
+    /// heading = at the end of that chapter.
+    func documentIndex(forRow row: Int) -> Int {
+        rows.indices.contains(row) ? rows[row].index : blockCount
+    }
+}
+
+/// A chapter in the outline: chevron, title, number of blocks.
+private struct ChapterRow: View {
+    let title: String
+    let count: Int
+    let label: BlockLabel?
+    let isCollapsed: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Button(action: toggle) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.inkSecondary)
+                    .rotationEffect(.degrees(isCollapsed ? 0 : 90))
+                    .frame(width: 14, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(isCollapsed ? "Show the chapter's blocks" : "Hide the chapter's blocks")
+            Text(title.isEmpty ? "Untitled chapter" : title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(title.isEmpty ? Color.inkFaint : Color.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            if let label {
+                Circle().fill(Color(nsColor: Theme.label(label))).frame(width: 6, height: 6)
+            }
+            Spacer(minLength: 4)
+            Text("\(count)")
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(Color.inkFaint)
+        }
     }
 }
 

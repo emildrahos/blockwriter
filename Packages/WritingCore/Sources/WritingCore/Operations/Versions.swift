@@ -73,7 +73,7 @@ extension WritingDocument {
     /// never edited: a new version of nothing would be discarded straight away.
     @discardableResult
     public mutating func newVersion(blockID: UUID, creation: VersionCreation, clock: any WallClock) -> UUID? {
-        guard let block = block(id: blockID), !block.currentVersion.isPristineEmpty else { return nil }
+        guard let block = block(id: blockID), !block.isChapter, !block.currentVersion.isPristineEmpty else { return nil }
         let now = clock.now()
         let base = block.currentVersion
         let version = Version(

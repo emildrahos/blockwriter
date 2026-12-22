@@ -2,7 +2,8 @@ import Foundation
 
 /// The whole document. Pure value type; see SPEC §3.
 public struct WritingDocument: Codable, Sendable, Equatable {
-    public static let currentSchemaVersion = 1
+    /// 2 added chapter headings (`Block.kind`).
+    public static let currentSchemaVersion = 2
 
     public var schemaVersion: Int
     public var id: UUID

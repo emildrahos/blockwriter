@@ -18,6 +18,8 @@ public struct Block: Codable, Sendable, Equatable, Identifiable {
     /// Where a parked block came from, so unparking can put it back (SPEC §11).
     /// `nil` when not parked. Optional and omitted when nil: older files read fine.
     public var parkedFrom: ParkedOrigin?
+    /// `nil` = ordinary text. Omitted when nil.
+    public var kind: BlockKind?
 
     public init(
         id: UUID = UUID(),
@@ -28,7 +30,8 @@ public struct Block: Codable, Sendable, Equatable, Identifiable {
         note: String = "",
         label: BlockLabel? = nil,
         createdAt: Date,
-        origin: BlockOrigin? = nil
+        origin: BlockOrigin? = nil,
+        kind: BlockKind? = nil
     ) {
         self.id = id
         self.versions = versions
@@ -39,6 +42,7 @@ public struct Block: Codable, Sendable, Equatable, Identifiable {
         self.label = label
         self.createdAt = createdAt
         self.origin = origin
+        self.kind = kind
     }
 
     /// A block with one empty, never-edited v1.
@@ -79,6 +83,12 @@ public struct Block: Codable, Sendable, Equatable, Identifiable {
     public var lastEditedAt: Date? {
         versions.compactMap(\.lastEditedAt).max()
     }
+}
+
+/// Special blocks (schema 2).
+public enum BlockKind: String, Codable, Sendable {
+    /// A chapter heading: its text is the title. The chapter runs until the next heading.
+    case chapter
 }
 
 public struct Version: Codable, Sendable, Equatable, Identifiable {

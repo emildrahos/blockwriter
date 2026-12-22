@@ -5,29 +5,29 @@ import Testing
 @Suite("Import splitting")
 struct ImportSplittingTests {
     @Test func blankLinesSeparateBlocks() {
-        #expect(TextImport.blocks(from: "One\n\nTwo\n\n\n\nThree") == ["One", "Two", "Three"])
+        #expect(TextImport.items(from: "One\n\nTwo\n\n\n\nThree").map(\.text) == ["One", "Two", "Three"])
     }
 
     @Test func singleNewlinesStayInsideABlock() {
-        #expect(TextImport.blocks(from: "Line one\nline two\n\nNext") == ["Line one\nline two", "Next"])
+        #expect(TextImport.items(from: "Line one\nline two\n\nNext").map(\.text) == ["Line one\nline two", "Next"])
     }
 
     @Test func whitespaceOnlyLinesCountAsBlank() {
-        #expect(TextImport.blocks(from: "A\n  \t \nB") == ["A", "B"])
+        #expect(TextImport.items(from: "A\n  \t \nB").map(\.text) == ["A", "B"])
     }
 
     @Test func windowsAndOldMacLineEndings() {
-        #expect(TextImport.blocks(from: "A\r\n\r\nB\r\nb2\rC\r\rD") == ["A", "B\nb2\nC", "D"])
+        #expect(TextImport.items(from: "A\r\n\r\nB\r\nb2\rC\r\rD").map(\.text) == ["A", "B\nb2\nC", "D"])
     }
 
     @Test func surroundingWhitespaceAndEmptyInput() {
-        #expect(TextImport.blocks(from: "\n\n  Indented start\n\n") == ["Indented start"])
-        #expect(TextImport.blocks(from: "").isEmpty)
-        #expect(TextImport.blocks(from: "\n \n\n").isEmpty)
+        #expect(TextImport.items(from: "\n\n  Indented start\n\n").map(\.text) == ["Indented start"])
+        #expect(TextImport.items(from: "").map(\.text).isEmpty)
+        #expect(TextImport.items(from: "\n \n\n").map(\.text).isEmpty)
     }
 
     @Test func markdownAndCzechKeptVerbatim() {
-        #expect(TextImport.blocks(from: "**Tučně** a *kurzíva*\n\nDalší") == ["**Tučně** a *kurzíva*", "Další"])
+        #expect(TextImport.items(from: "**Tučně** a *kurzíva*\n\nDalší").map(\.text) == ["**Tučně** a *kurzíva*", "Další"])
     }
 }
 

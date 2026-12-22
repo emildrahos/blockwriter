@@ -35,17 +35,31 @@ extension TextStats {
     }
 }
 
+/// One piece of the final copy: a block's text or a chapter title.
+public struct FinalCopyItem: Sendable, Equatable {
+    public var text: String
+    public var isChapter: Bool
+
+    public init(_ text: String, isChapter: Bool = false) {
+        self.text = text
+        self.isChapter = isChapter
+    }
+}
+
 extension WritingDocument {
-    /// The final copy (SPEC §2, §11): current versions of active blocks, each
-    /// trimmed of surrounding whitespace, empty ones skipped.
-    public var finalCopyBlocks: [String] {
-        blocks.map { $0.currentVersion.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+    /// The final copy (SPEC §2, §11): current versions of active blocks and chapter titles,
+    /// each trimmed of surrounding whitespace, empty ones skipped.
+    public var finalCopyItems: [FinalCopyItem] {
+        blocks.map { block in
+            block.isChapter ? FinalCopyItem(block.chapterTitle, isChapter: true)
+                : FinalCopyItem(block.currentVersion.text.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        .filter { !$0.text.isEmpty }
     }
 
-    /// The final copy as Markdown: blocks separated by one blank line.
+    /// The final copy as Markdown: blocks separated by one blank line, chapters as `## Title`.
     public var finalCopyMarkdown: String {
-        finalCopyBlocks.joined(separator: "\n\n")
+        finalCopyItems.map { $0.isChapter ? "## " + $0.text : $0.text }.joined(separator: "\n\n")
     }
 
     /// Every version of every block: active, parked and trashed.
@@ -58,8 +72,11 @@ extension WritingDocument {
 /// `count`, so callers can cache per-text results (300 blocks recounted on every
 /// keystroke would be too slow).
 public struct DocumentStatistics: Sendable, Equatable {
-    /// Non-empty blocks in the final copy.
+    /// Non-empty blocks in the final copy, chapter titles not included.
     public var blocks: Int
+    /// Chapters with a title.
+    public var chapters: Int
+    /// Counts of the final copy, chapter titles included.
     public var finalCopy: TextCounts
     /// Words summed over all versions of all blocks, trash included (SPEC §11).
     public var writtenInTotal: Int
@@ -71,17 +88,21 @@ public struct DocumentStatistics: Sendable, Equatable {
     public init(_ document: WritingDocument, count: (Version) -> TextCounts = { TextStats.counts($0.text) }) {
         var final = TextCounts.zero
         var nonEmpty = 0
+        var titled = 0
         for block in document.blocks {
             let version = block.currentVersion
             guard !version.text.allSatisfy(\.isWhitespace) else { continue }
-            nonEmpty += 1
+            if block.isChapter { titled += 1 } else { nonEmpty += 1 }
             final = final + count(version)
         }
         blocks = nonEmpty
+        chapters = titled
         finalCopy = final
         let versions = document.allVersions
         writtenInTotal = versions.reduce(0) { $0 + count($1).words }
-        versionCount = versions.count
+        // A chapter title is not a versioned text.
+        let headings = document.blocks.count(where: \.isChapter) + document.trash.count(where: \.block.isChapter)
+        versionCount = versions.count - headings
         started = document.firstEditedAt
         lastEdit = document.lastEditedAt
         writingSeconds = document.activeWritingSeconds

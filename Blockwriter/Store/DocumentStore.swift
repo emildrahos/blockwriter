@@ -274,7 +274,36 @@ final class DocumentStore: Document {
         requestFocus(FocusTarget(blockID: id, selection: nil))
     }
 
-    var canDuplicateFocusedBlock: Bool { focusedBlock?.currentVersion.text.isEmpty == false }
+    var isFocusedBlockChapter: Bool { focusedBlock?.isChapter == true }
+
+    /// ⇧⌘Return: starts a chapter at the focused block, with the cursor in its title. Typing at
+    /// the end of a block, the chapter starts below it instead; with no focus (or on the
+    /// shelf), at the end of the document.
+    func newChapter() {
+        var index = document.blocks.count
+        if let id = focusedBlockID, let loc = document.location(of: id), loc.list == .active {
+            let length = (document.blocks[loc.index].currentVersion.text as NSString).length
+            let atEnd = isEditing && length > 0 && NSMaxRange(selection) >= length
+            index = atEnd ? loc.index + 1 : loc.index
+        }
+        let clock = clock
+        guard let id = perform("New Chapter", { $0.insertChapter(at: index, clock: clock) }) else { return }
+        requestFocus(FocusTarget(blockID: id, selection: nil))
+    }
+
+    /// Return in a chapter title: on to the chapter's first block, created if there is none.
+    func continueFromChapterTitle(_ blockID: UUID) {
+        guard let loc = document.location(of: blockID), loc.list == .active else { return }
+        if let next = document.blocks[safe: loc.index + 1], !next.isChapter {
+            requestFocus(FocusTarget(blockID: next.id, selection: NSRange(location: 0, length: 0)))
+        } else {
+            insertBlock(at: loc.index + 1)
+        }
+    }
+
+    var canDuplicateFocusedBlock: Bool {
+        focusedBlock.map { !$0.isChapter && !$0.currentVersion.text.isEmpty } ?? false
+    }
 
     /// ⌘D: copies the focused block's current text into a new block below. The focus moves to
     /// the copy, with the cursor at the same place when editing.
@@ -312,7 +341,8 @@ final class DocumentStore: Document {
     func moveFocusedBlock(by delta: Int) {
         guard let id = focusedBlockID else { return }
         let clock = clock
-        guard perform(delta < 0 ? "Move Block Up" : "Move Block Down", {
+        let noun = isFocusedBlockChapter ? "Chapter" : "Block"
+        guard perform(delta < 0 ? "Move \(noun) Up" : "Move \(noun) Down", {
             $0.moveBlock(blockID: id, by: delta, clock: clock) ? true : nil
         }) != nil else { return }
         moveReveal = MoveReveal(blockID: id)
@@ -352,7 +382,7 @@ final class DocumentStore: Document {
     func moveBlock(_ blockID: UUID, to list: BlockList, at index: Int) {
         guard let from = document.location(of: blockID) else { return }
         let clock = clock
-        let name = from.list == list ? "Move Block" : (list == .parked ? "Park Block" : "Unpark Block")
+        let name = document.block(id: blockID)?.isChapter == true ? "Move Chapter" : from.list == list ? "Move Block" : (list == .parked ? "Park Block" : "Unpark Block")
         guard perform(name, { $0.moveBlock(blockID: blockID, to: list, at: index, clock: clock) ? true : nil }) != nil else { return }
         // Dropped into the collapsed shelf: the focus can't stay on a block that isn't shown.
         if from.list == .active, list == .parked, !showsParkedShelf, focusedBlockID == blockID {
@@ -440,13 +470,15 @@ final class DocumentStore: Document {
     /// recounts the edited version.
     @ObservationIgnored private var countsCache: [UUID: (text: String, counts: TextCounts)] = [:]
 
+    func counts(_ version: Version) -> TextCounts {
+        if let hit = countsCache[version.id], hit.text == version.text { return hit.counts }
+        let counts = TextStats.counts(version.text)
+        countsCache[version.id] = (version.text, counts)
+        return counts
+    }
+
     var statistics: DocumentStatistics {
-        let stats = DocumentStatistics(document) { [self] version in
-            if let hit = countsCache[version.id], hit.text == version.text { return hit.counts }
-            let counts = TextStats.counts(version.text)
-            countsCache[version.id] = (version.text, counts)
-            return counts
-        }
+        let stats = DocumentStatistics(document) { [self] in counts($0) }
         if countsCache.count > 2 * stats.versionCount + 64 {
             let live = Set(document.allVersions.map(\.id))
             countsCache = countsCache.filter { live.contains($0.key) }
@@ -629,12 +661,14 @@ final class DocumentStore: Document {
 
     var canMergeWithNext: Bool {
         guard let id = focusedBlockID, let loc = document.location(of: id) else { return false }
-        return loc.index + 1 < (loc.list == .active ? document.blocks.count : document.parked.count)
+        let list = loc.list == .active ? document.blocks : document.parked
+        return !list[loc.index].isChapter && list[safe: loc.index + 1]?.isChapter == false
     }
 
     var canMergeWithPrevious: Bool {
         guard let id = focusedBlockID, let loc = document.location(of: id) else { return false }
-        return loc.index > 0
+        let list = loc.list == .active ? document.blocks : document.parked
+        return !list[loc.index].isChapter && list[safe: loc.index - 1]?.isChapter == false
     }
 
     /// Blocks in canvas order: active, then the shelf when it is open.

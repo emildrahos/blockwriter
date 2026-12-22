@@ -137,6 +137,9 @@ struct WritingCommands: Commands {
 
             Button("New Block Below") { store?.insertBlockBelowFocused() }
                 .disabled(!canEdit)
+            Button("New Chapter") { store?.newChapter() }
+                .keyboardShortcut(.return, modifiers: [.shift, .command])
+                .disabled(!canEdit)
             Button("Duplicate Block") { store?.duplicateFocusedBlock() }
                 .keyboardShortcut("d", modifiers: .command)
                 .disabled(!canEditFocused || store?.canDuplicateFocusedBlock != true)
@@ -151,10 +154,10 @@ struct WritingCommands: Commands {
 
             Divider()
 
-            Button("Move Block Up") { store?.moveFocusedBlock(by: -1) }
+            Button(isChapter ? "Move Chapter Up" : "Move Block Up") { store?.moveFocusedBlock(by: -1) }
                 .keyboardShortcut(.upArrow, modifiers: [.shift, .option, .command])
                 .disabled(!canEditFocused)
-            Button("Move Block Down") { store?.moveFocusedBlock(by: 1) }
+            Button(isChapter ? "Move Chapter Down" : "Move Block Down") { store?.moveFocusedBlock(by: 1) }
                 .keyboardShortcut(.downArrow, modifiers: [.shift, .option, .command])
                 .disabled(!canEditFocused)
 
@@ -162,7 +165,7 @@ struct WritingCommands: Commands {
 
             Button(store?.isFocusedBlockParked == true ? "Unpark Block" : "Park Block") { store?.toggleParkFocusedBlock() }
                 .keyboardShortcut("p", modifiers: [.shift, .command])
-                .disabled(!canEditFocused)
+                .disabled(!canEditFocused || isChapter)
             Menu("Label") {
                 Button("None") { store?.setLabel(nil) }
                 Divider()
@@ -217,9 +220,10 @@ struct WritingCommands: Commands {
     }
 
     private var canCreateVersion: Bool {
-        canEditFocused && store?.focusedBlock?.currentVersion.isPristineEmpty == false
+        canEditFocused && !isChapter && store?.focusedBlock?.currentVersion.isPristineEmpty == false
     }
 
+    private var isChapter: Bool { store?.isFocusedBlockChapter == true }
     private var canEdit: Bool { store.map { !$0.isReadOnly && !$0.isReadMode } ?? false }
     private var canEditFocused: Bool { canEdit && store?.focusedBlockID != nil }
 }

@@ -16,7 +16,7 @@ final class ReadModeScrollView: NSScrollView, NSTextViewDelegate, ReportsScrollU
         reportScrollUnderToolbar()
     }
     private var style = Preferences.shared.textStyle
-    private(set) var shownBlocks: [String] = []
+    private(set) var shownItems: [FinalCopyItem] = []
 
     static let topMargin: CGFloat = 48
     static let bottomMargin: CGFloat = 160
@@ -51,11 +51,11 @@ final class ReadModeScrollView: NSScrollView, NSTextViewDelegate, ReportsScrollU
 
     var text: String { textView.string }
 
-    func show(blocks: [String], style newStyle: TextStyle) {
-        guard blocks != shownBlocks || newStyle != style else { return }
-        shownBlocks = blocks
+    func show(_ items: [FinalCopyItem], style newStyle: TextStyle) {
+        guard items != shownItems || newStyle != style else { return }
+        shownItems = items
         style = newStyle
-        textView.textStorage?.setAttributedString(Self.render(blocks, style: style))
+        textView.textStorage?.setAttributedString(Self.render(items, style: style))
         tile()
     }
 
@@ -79,11 +79,14 @@ final class ReadModeScrollView: NSScrollView, NSTextViewDelegate, ReportsScrollU
         }
     }
 
-    /// Bold/italic rendered, markers removed, blocks separated by one blank line.
-    static func render(_ blocks: [String], style: TextStyle) -> NSAttributedString {
+    /// Bold/italic rendered, markers removed, blocks separated by one blank line,
+    /// chapter titles as headings with some more space above.
+    static func render(_ items: [FinalCopyItem], style bodyStyle: TextStyle) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        for (i, text) in blocks.enumerated() {
-            if i > 0 { result.append(NSAttributedString(string: "\n\n", attributes: style.baseAttributes)) }
+        for (i, item) in items.enumerated() {
+            let text = item.text
+            let style = item.isChapter ? bodyStyle.chapterHeading : bodyStyle
+            if i > 0 { result.append(NSAttributedString(string: "\n\n", attributes: style.baseAttributes)) }  // a heading's own (taller) blank line
             let storage = NSTextStorage(string: text)
             MarkdownStyler.apply(style, to: storage)
             var markers = IndexSet()
@@ -131,6 +134,6 @@ struct ReadModeRepresentable: NSViewRepresentable {
     }
 
     func updateNSView(_ view: ReadModeScrollView, context: Context) {
-        view.show(blocks: store.document.finalCopyBlocks, style: style)
+        view.show(store.document.finalCopyItems, style: style)
     }
 }

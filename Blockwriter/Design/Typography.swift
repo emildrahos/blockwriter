@@ -285,6 +285,17 @@ struct TextStyle: Equatable {
     /// read mode restyle and redraw everything in the new colours.
     var theme: ThemeFamily = .warm
     var systemAccent = false
+    /// Chapter headings: larger, in the bold weight, tighter lines.
+    private(set) var isHeading = false
+
+    /// The style of chapter titles that goes with this body style.
+    var chapterHeading: TextStyle {
+        var heading = TextStyle(typeface: typeface, size: (size * 1.5).rounded(), showsMarkers: showsMarkers,
+                                customFamily: customFamily, weight: weight, lineSpacing: .compact,
+                                blockWidth: blockWidth, theme: theme, systemAccent: systemAccent)
+        heading.isHeading = true
+        return heading
+    }
 
     func makeFont(size: CGFloat, weight: NSFont.Weight) -> NSFont {
         if let customFamily, let font = Self.font(family: customFamily, size: size, weight: weight) {
@@ -303,7 +314,7 @@ struct TextStyle: Equatable {
         return NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size)
     }
 
-    var font: NSFont { makeFont(size: size, weight: weight.body) }
+    var font: NSFont { makeFont(size: size, weight: isHeading ? weight.bold : weight.body) }
     var boldFont: NSFont { makeFont(size: size, weight: weight.bold) }
     var italicFont: NSFont { font.withTraits(.italic) }
     var boldItalicFont: NSFont { boldFont.withTraits(.italic) }

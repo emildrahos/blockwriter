@@ -11,11 +11,15 @@ struct InspectorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Block")
+                Text(store.isFocusedBlockChapter ? "Chapter" : "Block")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color.inkSecondary)
                 if let block = store.focusedBlock {
-                    BlockVersionsSection(store: store, block: block)
+                    if block.isChapter {
+                        ChapterSection(store: store, block: block)
+                    } else {
+                        BlockVersionsSection(store: store, block: block)
+                    }
                     Divider().padding(.vertical, 4)
                     BlockMetaSection(store: store, block: block)
                 } else {
@@ -34,6 +38,26 @@ struct InspectorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollContentBackground(.hidden)
+    }
+}
+
+/// A chapter's title and size, in place of the versions.
+private struct ChapterSection: View {
+    let store: DocumentStore
+    let block: Block
+
+    var body: some View {
+        let texts = (store.document.chapterRange(headingID: block.id) ?? 0..<0).dropFirst()
+            .map { store.document.blocks[$0] }.filter { !$0.currentVersion.text.allSatisfy(\.isWhitespace) }
+        let words = texts.reduce(0) { $0 + store.counts($1.currentVersion).words }
+        VStack(alignment: .leading, spacing: 3) {
+            Text(block.outlineTitle.isEmpty ? "Untitled chapter" : block.outlineTitle)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.ink)
+            Text(FooterText.plural(texts.count, "block", "blocks") + " · " + FooterText.plural(words, "word", "words"))
+                .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(Color.inkSecondary)
+        }
     }
 }
 
@@ -249,6 +273,7 @@ private struct DocumentStatsSection: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let s = store.statistics
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
+                if s.chapters > 0 { row("Chapters", s.chapters.formatted()) }
                 row("Blocks", s.blocks.formatted())
                 row("Words", s.finalCopy.words.formatted())
                 row("Characters", s.finalCopy.characters.formatted())

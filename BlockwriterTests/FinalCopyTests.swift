@@ -38,7 +38,7 @@ struct FinalCopyTests {
 
     @Test func readModeShowsRenderedFinalCopyWithoutMarkers() {
         let style = TextStyle(typeface: .sans, size: 15)
-        let rendered = ReadModeScrollView.render(["The **first** _one_.", "***Both*** and 5 * 3."], style: style)
+        let rendered = ReadModeScrollView.render([.init("The **first** _one_."), .init("***Both*** and 5 * 3.")], style: style)
         #expect(rendered.string == "The first one.\n\nBoth and 5 * 3.")
         let bold = rendered.attribute(.font, at: 4, effectiveRange: nil) as? NSFont
         #expect(bold?.fontDescriptor.symbolicTraits.contains(.bold) == true)
@@ -63,7 +63,7 @@ struct FinalCopyTests {
         store.toggleReadMode()
         let view = ReadModeScrollView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
         view.onExit = { store.exitReadMode() }
-        view.show(blocks: store.document.finalCopyBlocks, style: TextStyle(typeface: .sans, size: 15))
+        view.show(store.document.finalCopyItems, style: TextStyle(typeface: .sans, size: 15))
         view.textView.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
         #expect(!store.isReadMode)
     }
@@ -71,7 +71,7 @@ struct FinalCopyTests {
     @Test func readModeColumnIsCentred() {
         let view = ReadModeScrollView(frame: NSRect(x: 0, y: 0, width: 1200, height: 600))
         let style = TextStyle(typeface: .sans, size: 15)
-        view.show(blocks: ["Some text"], style: style)
+        view.show(["Some text"].map { FinalCopyItem($0) }, style: style)
         view.tile()
         let inset = view.textView.textContainerInset.width
         let column = view.textView.textContainer?.containerSize.width ?? 0
@@ -83,11 +83,11 @@ struct FinalCopyTests {
     @Test func renderReadMode() throws {
         guard ProcessInfo.processInfo.environment["RENDER"] == "1" else { return }
         let view = ReadModeScrollView(frame: NSRect(x: 0, y: 0, width: 1100, height: 520))
-        view.show(blocks: [
+        view.show([
             "The opening paragraph, settled after a few tries.",
             "The second thought, rewritten: shorter and **clearer** than before. It runs on for a while so that the line wraps inside the column, like *real* prose does.",
             "Příliš žluťoučký kůň úpěl ďábelské ódy.",
-        ], style: TextStyle(typeface: .sans, size: 15))
+        ].map { FinalCopyItem($0) }, style: TextStyle(typeface: .sans, size: 15))
         let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = view
         view.layoutSubtreeIfNeeded()

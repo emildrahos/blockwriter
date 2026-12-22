@@ -348,6 +348,7 @@ Values are starting points; tune by eye. Contrast for `ink` on `paper` must meet
 | Split block at cursor (or new block at end) | ⌘Return |
 | Merge with next block | ⇧⌘J |
 | Duplicate block | ⌘D |
+| New chapter | ⇧⌘Return |
 | New blank version | ⌥⌘N |
 | Duplicate as new version | ⇧⌥⌘N (was ⌥⌘D, see §11) |
 | Previous / next version | ⌥⌘[ / ⌥⌘] |
@@ -550,6 +551,17 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Sidebar sections** (user request): "Blocks", "Parked" and "Trash", each with a header (chevron · title · count) that opens and closes it. Headers are plain list rows (no section dividers, no pinned header bar). Blocks and Parked start open, Trash starts closed (window state). Dropping a block on the Blocks or Parked header moves it to the end of that list. Emptying (with confirmation): a full-width "Empty Trash…" button below the trashed blocks when the Trash is open, the Trash header's context menu, and Block ▸ Empty Trash…. An open, empty Trash says "Nothing in the Trash".
 - **Click to select, click again to edit** (user request, replaces "clicking a block edits it"): the first click on an unfocused block (canvas or sidebar) selects it without a cursor (same state as after Esc). A click on the selected block places the cursor (at the click point in the text, at the end in the padding or sidebar); Return also enters editing. New, split and opened blocks still get the cursor directly.
 - Over an unfocused block the pointer is the regular arrow (a click only selects); the I-beam appears once the block is selected or being edited.
+
+### Chapters (2026-12-22, user request)
+- **A chapter is a heading in the block list** (`Block.kind == .chapter`; its text is the title). It runs to the next heading; blocks above the first heading belong to no chapter. One level, no sub-chapters. Deleting a heading keeps its blocks: they join the chapter above.
+- **New Chapter** (⇧⌘Return, Block menu, toolbar): the chapter starts at the focused block; when typing at the end of a block, below it; with no focus or on the shelf, at the end. A heading left without a title disappears, like any empty block.
+- **Titles** are one line (pasted line breaks become spaces). Return in a title goes to the chapter's first block, created if there is none. ⌘Return splits a title: the rest becomes a text block. Titles have a label and note but no versions; they can't be parked, merged or duplicated.
+- **Moving a heading moves the whole chapter** (canvas and outline drags, ⇧⌥⌘↑ / ⇧⌥⌘↓), always to a chapter boundary, so it never takes over another chapter's blocks or the text above the first heading. A text block moves across headings one step at a time.
+- **Look:** the title is set in the text font at 1.5× size in the bold weight, on the page without a block background (white with outline when focused), with extra space above.
+- **Outline:** chapters are bold rows with a chevron and block count, their blocks indented below; closing one is window state. A closed chapter is highlighted when it holds the focus; dropping right below its heading puts a block at its end.
+- **Final copy:** titles appear in read mode, plain text and Markdown (`## Title`). Titles count in words and characters, not in blocks or versions. The inspector shows a chapter's blocks and words.
+- **Import and Paste as Blocks:** `# Title` and `## Title` lines become chapters; deeper headings stay text. On the shelf they become ordinary blocks.
+- **File format 2** adds the optional `kind`. Documents without chapters are still written as format 1, so older app versions can edit them; ones with chapters open read-only there.
 
 ### Writing tools (M5b)
 - **⌘B / ⌘I** (Format menu) toggle `**` / `*` around the selection: whitespace stays outside the markers; markers just outside or just inside the selection are removed; `*` runs are read by length so bold and italic combine (`***x***`); an empty selection inserts an empty pair with the cursor inside (or removes one); a multi-line selection wraps each line. One undo step. Only while editing a block.

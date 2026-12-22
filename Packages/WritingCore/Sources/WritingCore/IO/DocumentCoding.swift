@@ -44,6 +44,9 @@ public enum DocumentCoding {
             var c = encoder.singleValueContainer()
             try c.encode(formatDate(date))
         }
+        // Documents without chapters stay in format 1, so older app versions can still edit them.
+        var document = document
+        if !document.usesChapters { document.schemaVersion = 1 }
         return try encoder.encode(document)
     }
 
@@ -119,8 +122,10 @@ public enum DocumentCoding {
 public enum Migrations {
     typealias Step = @Sendable (inout [String: Any]) throws -> Void
 
-    /// Keyed by the version the step migrates *from*. Empty while we are on v1.
-    static let steps: [Int: Step] = [:]
+    /// Keyed by the version the step migrates *from*.
+    static let steps: [Int: Step] = [
+        1: { _ in },      // 2 only added the optional `Block.kind`
+    ]
 
     static func migrate(_ dict: inout [String: Any], from version: Int) throws {
         var v = version

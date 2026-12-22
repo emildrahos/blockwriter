@@ -33,10 +33,12 @@ extension WritingDocument {
 
     /// Moves a block to `list` so it lands before the block now at `index` there
     /// (`onMove`/drop semantics; clamped). Works within a list and across lists.
+    /// Chapter headings can't be parked.
     @discardableResult
     public mutating func moveBlock(blockID: UUID, to target: BlockList, at index: Int, clock: any WallClock) -> Bool {
         guard let loc = location(of: blockID) else { return false }
         if loc.list == target { return moveBlock(blockID: blockID, toOffset: index, clock: clock) }
+        guard !list(loc.list)[loc.index].isChapter else { return false }
         let now = clock.now()
         var block = modifyList(loc.list) { $0.remove(at: loc.index) }
         if target == .parked {

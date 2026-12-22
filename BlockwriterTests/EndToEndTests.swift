@@ -117,7 +117,7 @@ struct EndToEndTests {
         let finalTexts = store.document.blocks.map(\.currentVersion.text)
         store.toggleReadMode()
         #expect(store.isReadMode)
-        let rendered = ReadModeScrollView.render(store.document.finalCopyBlocks, style: TextStyle(typeface: .sans, size: 15)).string
+        let rendered = ReadModeScrollView.render(store.document.finalCopyItems, style: TextStyle(typeface: .sans, size: 15)).string
         #expect(!rendered.contains("**") && rendered.contains("She counted the boats twice."))
         #expect(!rendered.contains("The harbour master kept"))                  // parked
         #expect(rendered.components(separatedBy: "\n\n").count >= finalTexts.count)

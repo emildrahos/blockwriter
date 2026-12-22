@@ -62,7 +62,7 @@ extension WritingDocument {
     public mutating func duplicateBlock(blockID: UUID, clock: any WallClock) -> UUID? {
         guard let loc = location(of: blockID) else { return nil }
         let original = list(loc.list)[loc.index]
-        guard !original.currentVersion.text.isEmpty else { return nil }
+        guard !original.isChapter, !original.currentVersion.text.isEmpty else { return nil }
         let now = clock.now()
         var copy = Block.withText(original.currentVersion.text, at: now, origin: nil)
         copy.label = original.label
@@ -122,11 +122,13 @@ extension WritingDocument {
         return merge(list: loc.list, upperIndex: loc.index - 1, clock: clock)
     }
 
-    private mutating func merge(list listKind: BlockList, upperIndex: Int, clock: any WallClock) -> MergeResult {
+    /// Chapter headings don't merge with text.
+    private mutating func merge(list listKind: BlockList, upperIndex: Int, clock: any WallClock) -> MergeResult? {
         let now = clock.now()
         let items = list(listKind)
         let upper = items[upperIndex]
         let lower = items[upperIndex + 1]
+        guard !upper.isChapter, !lower.isChapter else { return nil }
         let upperText = upper.currentVersion.text
         let lowerText = lower.currentVersion.text
 
@@ -174,11 +176,13 @@ extension WritingDocument {
 
     // MARK: - Reorder (SPEC §5.4)
 
-    /// Moves the block one position up (`-1`) or down (`+1`) within its list.
+    /// Moves the block one position up (`-1`) or down (`+1`) within its list. A chapter
+    /// heading takes its whole chapter along, past the neighbouring chapter.
     /// Only the document's edit date changes, never version timestamps.
     @discardableResult
     public mutating func moveBlock(blockID: UUID, by delta: Int, clock: any WallClock) -> Bool {
         guard let loc = location(of: blockID) else { return false }
+        if list(loc.list)[loc.index].isChapter { return moveChapter(headingID: blockID, by: delta, clock: clock) }
         let target = loc.index + delta
         guard target >= 0, target < list(loc.list).count, delta != 0 else { return false }
         modifyList(loc.list) { list in
@@ -191,10 +195,12 @@ extension WritingDocument {
 
     /// Moves a block within its list so that it ends up before the block that is
     /// currently at `destination` (`destination == count` = end). Same semantics
-    /// as SwiftUI's `onMove` / drop indices.
+    /// as SwiftUI's `onMove` / drop indices. A chapter heading takes its whole chapter
+    /// along, to the nearest chapter boundary.
     @discardableResult
     public mutating func moveBlock(blockID: UUID, toOffset destination: Int, clock: any WallClock) -> Bool {
         guard let loc = location(of: blockID) else { return false }
+        if list(loc.list)[loc.index].isChapter { return moveChapter(headingID: blockID, toOffset: destination, clock: clock) }
         let count = list(loc.list).count
         let dest = min(max(destination, 0), count)
         let finalIndex = dest > loc.index ? dest - 1 : dest

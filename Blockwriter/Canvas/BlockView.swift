@@ -22,6 +22,8 @@ struct BlockPresentation: Equatable {
     /// Margin marks (SPEC §5.8).
     var label: BlockLabel?
     var hasNote = false
+    /// A chapter heading (SPEC §11). Never changes for a block.
+    var isChapter = false
 
     struct Reference: Equatable {
         var number: Int
@@ -39,6 +41,7 @@ struct BlockPresentation: Equatable {
             reference = Reference(number: ref.number, text: ref.text)
         }
         label = block.label
+        isChapter = block.isChapter
         hasNote = !block.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -59,6 +62,8 @@ protocol BlockViewDelegate: AnyObject {
     func blockDidBeginEditing(_ block: BlockView)
     func blockHeightDidChange(_ block: BlockView)
     func blockRequestsLeaveEditing(_ block: BlockView)
+    /// Return in a chapter title: on to the chapter's first block.
+    func blockRequestsContinue(_ block: BlockView)
     /// A click in the block's padding (not on its text): edit it, cursor at the end.
     func blockRequestsFocus(_ block: BlockView)
     /// Select the block without editing it (first click on an unfocused block).
@@ -89,7 +94,9 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     static let horizontalPadding: CGFloat = 18
     static let verticalPadding: CGFloat = 10
 
+    /// The block's own text style: the canvas style, or its heading variant.
     private(set) var style: TextStyle
+    var isChapter: Bool { presentation.isChapter }
     private(set) var cachedHeight: CGFloat = 0
     /// The text last shown or reported; lets the canvas skip unchanged blocks cheaply.
     private(set) var lastText: String
@@ -187,6 +194,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     init(blockID: UUID, presentation: BlockPresentation, style: TextStyle, editable: Bool) {
         self.blockID = blockID
+        let style = presentation.isChapter ? style.chapterHeading : style
         self.style = style
         self.presentation = presentation
         let text = presentation.text
@@ -212,7 +220,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         addSubview(textView)
 
         handle.blockView = self
-        handle.toolTip = "Drag to reorder"
+        handle.toolTip = presentation.isChapter ? "Drag to move the chapter" : "Drag to reorder"
         addSubview(handle)
 
         versionControl.onStep = { [weak self] delta in
@@ -223,6 +231,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             guard let self else { return nil }
             return self.delegate?.blockVersionMenu(self)
         }
+        versionControl.isHidden = presentation.isChapter        // titles have no versions
         addSubview(versionControl)
         applyChrome(presentation)
 
@@ -240,6 +249,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     /// Replaces the text (undo, merge, external change). Keeps the cursor if it still fits.
     func setText(_ text: String) {
         lastText = text
+        if isChapter { needsDisplay = true }                    // placeholder
         guard text != textView.string else { return }
         let selection = textView.selectedRange()
         textView.string = text
@@ -283,7 +293,8 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
                              markerColor: Theme.inkFaint.withAlphaComponent(0.55))
     }
 
-    func setStyle(_ newStyle: TextStyle) {
+    func setStyle(_ canvasStyle: TextStyle) {
+        let newStyle = isChapter ? canvasStyle.chapterHeading : canvasStyle
         guard newStyle != style else { return }
         style = newStyle
         textView.typingAttributes = style.baseAttributes
@@ -399,8 +410,11 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         let area = blockArea
         switch focusState {
         case .none:
-            Theme.blockFill.setFill()
-            NSBezierPath(roundedRect: area, xRadius: 6, yRadius: 6).fill()
+            // A chapter title stands on the page itself, like in print.
+            if !isChapter {
+                Theme.blockFill.setFill()
+                NSBezierPath(roundedRect: area, xRadius: 6, yRadius: 6).fill()
+            }
         case .editing, .selected:
             Theme.activeBlockFill.setFill()
             NSBezierPath(roundedRect: area, xRadius: 6, yRadius: 6).fill()
@@ -410,6 +424,10 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
             let path = NSBezierPath(roundedRect: area.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
             path.lineWidth = 1
             path.stroke()
+        }
+        if isChapter, lastText.isEmpty {
+            NSAttributedString(string: "Chapter title", attributes: style.attributes(color: Theme.inkFaint))
+                .draw(in: textView.frame)
         }
         drawReferenceSeparator()
         drawMarginMarks()
@@ -499,6 +517,7 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
     func textDidChange(_ notification: Notification) {
         pendingCaret = nil
         lastText = textView.string
+        if isChapter { needsDisplay = true }                    // placeholder
         invalidateHeight()
         delegate?.blockTextDidChange(self)
     }
@@ -539,6 +558,12 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
         guard !isRewritingEdit, let replacement = replacementString else { return true }
+        if isChapter, replacement.contains(where: \.isNewline) {
+            // A title is one line: pasted line breaks become spaces.
+            let line = replacement.split(whereSeparator: \.isNewline).joined(separator: " ")
+            textView.insertText(line, replacementRange: range)
+            return false
+        }
         pendingCaret = range.location + (replacement as NSString).length
         guard !style.showsMarkers,
               let edit = HiddenMarkers(text: textView.string).balancedEdit(replacing: range, with: replacement),
@@ -566,6 +591,9 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
+        case #selector(NSResponder.insertNewline(_:)) where isChapter:
+            delegate?.blockRequestsContinue(self)
+            return true
         case #selector(NSResponder.deleteBackward(_:)):
             skipHiddenMarkersBeforeDeleting(forward: false)
             return false

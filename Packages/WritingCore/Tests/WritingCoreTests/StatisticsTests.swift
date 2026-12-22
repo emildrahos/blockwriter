@@ -120,7 +120,7 @@ struct DocumentStatisticsTests {
 
     @Test func finalCopyTrimsAndSkipsEmptyBlocks() {
         let doc = makeDocument(["  First.\n", "", "   ", "Second *one*."], clock: clock)
-        #expect(doc.finalCopyBlocks == ["First.", "Second *one*."])
+        #expect(doc.finalCopyItems.map(\.text) == ["First.", "Second *one*."])
         #expect(doc.finalCopyMarkdown == "First.\n\nSecond *one*.")
     }
 
