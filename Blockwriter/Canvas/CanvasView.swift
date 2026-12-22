@@ -280,7 +280,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
             // Apply after the current SwiftUI update has finished.
             DispatchQueue.main.async { [weak self] in self?.apply(request) }
         } else {
-            focusLastBlockIfNeeded()
+            applyInitialFocusIfNeeded()
         }
     }
 
@@ -500,15 +500,33 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        focusLastBlockIfNeeded()
+        applyInitialFocusIfNeeded()
     }
 
-    /// On open, the cursor goes to the end of the last block, ready to continue writing.
-    private func focusLastBlockIfNeeded() {
-        guard !didInitialFocus, window != nil, let last = activeViews.last else { return }
+    /// On open: a document with text starts at the top with nothing selected; an empty one
+    /// has the cursor in its block, ready to write (SPEC §11).
+    private func applyInitialFocusIfNeeded() {
+        guard !didInitialFocus, window != nil, let first = activeViews.first else { return }
         didInitialFocus = true
-        let request = FocusRequest(target: FocusTarget(blockID: last.blockID, selection: nil), reveal: true)
-        DispatchQueue.main.async { [weak self] in self?.apply(request) }
+        let isEmpty = activeViews.count == 1 && first.lastText.isEmpty
+        let request = FocusRequest(target: FocusTarget(blockID: first.blockID, selection: nil), reveal: true)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if isEmpty {
+                self.apply(request)
+            } else if self.store?.focusRequest == nil {
+                // Also when a block has the focus: AppKit gives a new window's first text view
+                // the keyboard by itself.
+                self.startAtTop()
+            }
+        }
+    }
+
+    private func startAtTop() {
+        clearFocus()                              // also takes the keyboard, so ↓ selects the first block
+        guard let scroll = enclosingScrollView else { return }
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentInsets.top))
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     override func becomeFirstResponder() -> Bool {

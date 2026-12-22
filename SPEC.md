@@ -518,6 +518,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Pinning a reference** turns that block's reference on. Choosing "Automatic" clears the pin.
 - **Discarding a pristine version** (on switch-away or save) repairs lineage: versions based on it point to its own `basedOn`; a pin to it is cleared.
 - A block that loses focus drops its text selection (the cursor position is kept), so no grey selection lingers (user request).
+- **Opening a document** with text starts at the top with no block selected; ↓ selects the first block. A new, empty document has the cursor in its block (user request, 2026-12-22; before, the cursor went to the end of the last block).
 - **Clicking outside every block** (empty canvas or the margins beside a block) removes the focus: no block is edited or selected (user request). Clicking a block's padding edits that block with the cursor at the end. With no focus, ↑ / ↓ first select the block that was focused last and scroll to it (user request, 2026-12-22); if it is gone, the block now in its place; if nothing was focused yet, the first / last block.
 - **The reference is shown only while its block is being edited** (cursor in the block; user request). Other blocks, and a block selected with Esc, never show their reference. The per-block and global toggles still apply on top.
 - Reference toggles, pins and "Hide all references" are undo steps (that is also what marks the document for saving); they do not change edit dates.

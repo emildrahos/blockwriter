@@ -42,6 +42,7 @@ Nothing yet.
 
 ## Done
 
+- **Opening a document** starts at the top with nothing selected (2026-12-22; SPEC §11).
 - **Window size** (2026-12-22): documents open in a comfortable window that remembers your last size (SPEC §11).
 - **Shortcuts for a selected block** (2026-12-22): ⌘← / ⌘→ switch versions, ⌘↑ / ⌘↓ move it; the footer says how to show the shortcuts panel while it is hidden (SPEC §11).
 - **Fixes** (2026-12-22): find highlights appear while searching, not only after closing the find bar; the outline no longer keeps a deselected block dark.
