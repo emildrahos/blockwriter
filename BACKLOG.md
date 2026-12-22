@@ -55,7 +55,7 @@ Nothing yet.
 - **Shortcuts for a selected block** (2026-12-22): ⌘← / ⌘→ switch versions, ⌘↑ / ⌘↓ move it; the footer says how to show the shortcuts panel while it is hidden (SPEC §11).
 - **Fixes** (2026-12-22): find highlights appear while searching, not only after closing the find bar; the outline no longer keeps a deselected block dark.
 - **Review fixes** (2026-12-22): text typed right after a save is always saved, failed saves are shown, damaged files no longer crash, faster typing in long documents and font changes in huge blocks (SPEC §11).
-- **Available shortcuts** in a floating panel in the bottom right corner (⇧⌘K), depending on what you're doing (2026-12-22; SPEC §11).
+- **Available shortcuts** in a floating panel in the bottom left corner (⇧⌘K), depending on what you're doing (2026-12-22; SPEC §11).
 - **Floating chapter title** in the left margin and **showing only one chapter** (⌥⌘F) (2026-12-22; SPEC §11, Chapters).
 - **Chapters** (2026-12-22): headings on the page, collapsible outline, read mode, export and import (SPEC §11, Chapters).
 - **Backspace deletes the selected block** (2026-12-22), replacing ⇧⌘⌫.

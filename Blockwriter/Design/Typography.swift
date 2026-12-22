@@ -210,7 +210,7 @@ final class Preferences {
         didSet { Self.defaults.set(showsMarkdownMarkers, forKey: "showsMarkdownMarkers") }
     }
 
-    /// The floating panel of available shortcuts in the bottom right corner (SPEC §11).
+    /// The floating panel of available shortcuts in the bottom left corner (SPEC §11).
     var showsShortcutHints: Bool {
         didSet { Self.defaults.set(showsShortcutHints, forKey: "showsShortcutHints") }
     }

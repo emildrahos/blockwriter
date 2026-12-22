@@ -598,7 +598,7 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - New and opened documents use the size of the last used document window (remembered when a window is resized by hand or closed, not in full screen); 1140 × 760 the first time. Before, windows opened at the minimum size (620 × 420).
 
 ### Available shortcuts (2026-12-22, user request)
-- A small floating panel in the bottom right corner of the page, for learning the shortcuts: one per line, only those that do something right now. It follows the state: nothing focused, block selected or being edited, chapter title selected or being edited, find open, read mode, one chapter shown, focus mode, read-only. Shortcuts without effect are left out (e.g. ⌘← → with a single version).
+- A small floating panel in the bottom left corner of the page (first on the right, where it could cover the ✓ ✕ of AI changes), for learning the shortcuts: one per line, only those that do something right now. It follows the state: nothing focused, block selected or being edited, chapter title selected or being edited, find open, read mode, one chapter shown, focus mode, read-only. Shortcuts without effect are left out (e.g. ⌘← → with a single version).
 - ⇧⌘K turns it on and off (also View ▸ Show Available Shortcuts and Settings ▸ Editor); app-wide, remembered, on by default. Its last line says how to hide it; while it is hidden, the footer shows "Shortcuts ⇧⌘K" next to the save status (a click shows the panel too). It floats over the page, so in a narrow window it can cover text; clicks and scrolling go through it. (It replaced a line below the footer, same day.)
 - **When a shortcut is added or changed, update `ShortcutHints`.**
 

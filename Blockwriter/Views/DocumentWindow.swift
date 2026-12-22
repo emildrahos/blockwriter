@@ -92,7 +92,7 @@ struct DocumentWindow: View {
                 }
             }
             // Below the peeking side panels, so those cover it.
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: .bottomLeading) {
                 if preferences.showsShortcutHints {
                     ShortcutHintsPanel(store: store)
                         .transition(.opacity)

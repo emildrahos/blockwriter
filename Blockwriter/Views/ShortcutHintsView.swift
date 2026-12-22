@@ -84,7 +84,7 @@ enum ShortcutHints {
     }
 }
 
-/// The floating panel in the bottom right corner of the page with the shortcuts available
+/// The floating panel in the bottom left corner of the page with the shortcuts available
 /// right now, one per line. Only informs: clicks and scrolling go through to the page.
 struct ShortcutHintsPanel: View {
     let store: DocumentStore
