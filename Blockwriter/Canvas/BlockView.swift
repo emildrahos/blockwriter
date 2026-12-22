@@ -196,16 +196,13 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         Self.highlight(ranges, current: current, in: textView, length: (text as NSString).length, clearing: hadAny)
     }
 
-    private var appliedReferenceHighlights: (ranges: [NSRange], text: String) = ([], "")
+    /// Words of the reference that an AI version removed or replaced: crossed out.
+    private var removedWords: [NSRange] = []
 
-    /// Marks the words an AI version changed in the text below it.
-    func setReferenceHighlights(_ ranges: [NSRange]) {
-        let text = presentation.reference?.text ?? ""
-        guard ranges != appliedReferenceHighlights.ranges || (!ranges.isEmpty && text != appliedReferenceHighlights.text) else { return }
-        let hadAny = !appliedReferenceHighlights.ranges.isEmpty
-        appliedReferenceHighlights = (ranges, text)
-        guard hasReferenceView else { return }
-        Self.highlight(ranges, current: nil, in: referenceTextView, length: (text as NSString).length, clearing: hadAny)
+    func setRemovedWords(_ ranges: [NSRange]) {
+        guard ranges != removedWords else { return }
+        removedWords = ranges
+        styleReference()
     }
 
     private static func highlight(_ ranges: [NSRange], current: NSRange?, in textView: BlockTextView, length: Int, clearing: Bool) {
@@ -347,6 +344,13 @@ final class BlockView: NSView, NSTextViewDelegate, NSTextStorageDelegate {
         guard hasReferenceView, let storage = referenceTextView.textStorage else { return }
         MarkdownStyler.restyle(style, storage, color: Theme.inkFaint,
                                markerColor: Theme.inkFaint.withAlphaComponent(0.55))
+        // In the text itself: restyling clears it, and it changes no measurements.
+        storage.beginEditing()
+        storage.removeAttribute(.strikethroughStyle, range: NSRange(location: 0, length: storage.length))
+        for range in removedWords where NSMaxRange(range) <= storage.length {
+            storage.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: Theme.inkSecondary], range: range)
+        }
+        storage.endEditing()
     }
 
     func setStyle(_ canvasStyle: TextStyle) {

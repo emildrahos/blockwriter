@@ -91,23 +91,23 @@ struct ReviewTests {
         let (store, undo, ids) = try await store()
         let scroll = TestSupport.canvas(for: store)
         let view = scroll.canvas.blockViews[3]
-        // Selected: marked, without the reference. Edited: the original below, marked too.
+        // Selected: new words marked, no reference. Edited: the original below, removed words crossed out.
         store.focusDidChange(to: ids[3], editing: false)
         TestSupport.sync(scroll, store)
         #expect(highlighted(view.textView) == ["Řekl", "že přijde"] && view.presentation.reference == nil)
         store.focusDidChange(to: ids[3], editing: true)
         TestSupport.sync(scroll, store)
-        #expect(highlighted(view.textView) == ["Řekl", "že přijde"] && highlighted(view.referenceTextView) == ["Rekl", "ze prijde"])
+        #expect(highlighted(view.textView) == ["Řekl", "že přijde"] && crossedOut(view.referenceTextView) == ["Rekl", "ze prijde"] && highlighted(view.referenceTextView).isEmpty)
         #expect(highlighted(scroll.canvas.blockViews[0].textView).isEmpty)
 
         // Editing keeps the marks current and decides nothing.
         TestSupport.step(undo) { store.userEditedText("Řekl, že prijde.", blockID: ids[3]) }
         TestSupport.sync(scroll, store)
-        #expect(highlighted(view.textView) == ["Řekl", "že"] && store.blocksToReview.contains(ids[3]))
+        #expect(highlighted(view.textView) == ["Řekl", "že"] && crossedOut(view.referenceTextView) == ["Rekl", "ze"] && store.blocksToReview.contains(ids[3]))
 
         TestSupport.step(undo) { store.keepAIVersion() }
         TestSupport.sync(scroll, store)
-        #expect(highlighted(view.textView).isEmpty && highlighted(view.referenceTextView).isEmpty)
+        #expect(highlighted(view.textView).isEmpty && crossedOut(view.referenceTextView).isEmpty)
     }
 
     @Test func newBlocks() async throws {
@@ -139,6 +139,15 @@ struct ReviewTests {
         #expect(store.texts == ["a", "b"])                              // both blocks in one step
     }
 
+    private func crossedOut(_ view: BlockTextView) -> [String] {
+        guard let storage = view.textStorage else { return [] }
+        var found: [String] = []
+        storage.enumerateAttribute(.strikethroughStyle, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            if value != nil { found.append((storage.string as NSString).substring(with: range)) }
+        }
+        return found
+    }
+
     private func highlighted(_ view: BlockTextView) -> [String] {
         guard let layout = view.textLayoutManager, let content = layout.textContentManager else { return [] }
         var found: [String] = []
@@ -165,7 +174,7 @@ struct ReviewTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         try await Task.sleep(for: .milliseconds(400))
-        store.requestFocus(FocusTarget(blockID: ids[3], selection: nil, editing: false))
+        store.requestFocus(FocusTarget(blockID: ids[3], selection: nil, editing: true))
         try await Task.sleep(for: .milliseconds(600))
         host.layoutSubtreeIfNeeded()
         let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))

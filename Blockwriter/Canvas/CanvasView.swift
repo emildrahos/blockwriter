@@ -67,7 +67,8 @@ struct CanvasState {
     var findMatches: [FindMatch] = []
     var findCurrent: FindMatch?
     var findReveal: FindReveal?
-    /// The unchecked AI version in the focused block (SPEC §11): differing words are marked.
+    /// The unchecked AI version in the focused block (SPEC §11): new words are marked,
+    /// removed ones crossed out in the reference.
     var review: ReviewComparison?
     /// Kept and rejected AI versions, by block.
     var aiDecisions: [UUID: AIDecision] = [:]
@@ -262,7 +263,7 @@ final class CanvasDocumentView: NSView, BlockViewDelegate {
         for view in blockViews {
             // Only if the original is what shows below (another version can be pinned).
             let comparison = state.review.flatMap { $0.blockID == view.blockID && $0.baseText == view.presentation.reference?.text ? $0 : nil }
-            view.setReferenceHighlights(comparison?.diff.old ?? [])
+            view.setRemovedWords(comparison?.diff.old ?? [])
             let current = state.findCurrent?.blockID == view.blockID ? state.findCurrent?.range : nil
             view.setFindHighlights(highlights[view.blockID] ?? [], current: current)
         }
