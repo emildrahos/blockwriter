@@ -8,7 +8,7 @@ struct SettingsView: View {
             Tab("Text", systemImage: "textformat") { TextSettingsView() }
             Tab("Appearance", systemImage: "paintpalette") { AppearanceSettingsView() }
             Tab("Editor", systemImage: "square.and.pencil") { EditorSettingsView() }
-            Tab("Claude", systemImage: "bubble.left.and.text.bubble.right") { ClaudeSettingsView() }
+            Tab("AI Access", systemImage: "sparkles") { AISettingsView() }
         }
         .frame(width: 520)
     }
@@ -240,42 +240,61 @@ private struct ThemeCard: View {
     private func hex(_ value: UInt32) -> Color { Color(nsColor: NSColor(hex: value)) }
 }
 
-/// Letting Claude Desktop read the open documents (SPEC §11, Claude access).
-struct ClaudeSettingsView: View {
+/// Letting AI apps read the open documents (SPEC §11, AI access).
+struct AISettingsView: View {
     @Bindable private var prefs = Preferences.shared
-    private let access = ClaudeAccess.shared
+    @State private var copied = false
+    private let access = AIAccess.shared
 
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $prefs.allowsClaudeAccess) {
-                    Text("Let Claude read open documents")
-                    Text("Claude can read the text and all versions of the blocks, but not change anything. Your private notes and the Trash are left out.")
+                Toggle(isOn: $prefs.allowsAIAccess) {
+                    Text("Let AI apps read open documents")
+                    Text("An AI app you connect can read the text and all versions of the blocks, but not change anything. Your private notes and the Trash are left out.")
                 }
                 if case .failed(let reason) = access.status {
                     Label(reason, systemImage: "exclamationmark.triangle")
                 }
+            }
+            Section {
                 LabeledContent {
-                    Button("Add to Claude Desktop…") { ClaudeAccess.addToClaudeDesktop() }
-                        .disabled(ClaudeAccess.claudeApp == nil)
+                    Button("Add to Claude Desktop…") { AIAccess.addToClaudeDesktop() }
+                        .disabled(AIAccess.claudeApp == nil)
                 } label: {
-                    Text("Connection")
-                    Text(connectionNote)
+                    Text("Claude")
+                    Text(AIAccess.claudeApp == nil ? "Install the Claude desktop app first."
+                                                   : "Needed once. Claude asks you to install the Blockwriter extension.")
                 }
+                LabeledContent {
+                    Button(copied ? "Copied" : "Copy Setup") {
+                        AIAccess.copySetup()
+                        copied = true
+                    }
+                    .task(id: copied) {
+                        guard copied else { return }
+                        try? await Task.sleep(for: .seconds(2))
+                        copied = false
+                    }
+                } label: {
+                    Text("Other apps")
+                    Text("For apps on this Mac that can start a local MCP server. Paste it into the app's MCP settings; some want only the path in it.")
+                }
+            } header: {
+                Text("Connect")
             } footer: {
-                Text("What Claude reads is sent to Anthropic, like anything you type into Claude. Nothing is sent unless you ask Claude about your documents.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    if !AIAccess.isInApplications() {
+                        Text("Move Blockwriter to the Applications folder first, or AI apps may not find it.")
+                    }
+                    Text("What an AI app reads usually goes to the company behind it: to Anthropic with Claude. While this is on, any app you have connected can read your open documents.")
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var connectionNote: String {
-        if ClaudeAccess.claudeApp == nil { return "Install the Claude desktop app first." }
-        if !ClaudeAccess.isInApplications() { return "Move Blockwriter to the Applications folder first, or Claude may not find it." }
-        return "Needed once. Claude asks you to install the Blockwriter extension."
     }
 }

@@ -5,5 +5,5 @@ for app in "/Applications/Blockwriter.app" "$HOME/Applications/Blockwriter.app" 
     helper="$app/Contents/Helpers/blockwriter-mcp"
     [ -x "$helper" ] && exec "$helper"
 done
-echo "Blockwriter (with Claude access) was not found. Put Blockwriter in the Applications folder." >&2
+echo "Blockwriter (with AI access) was not found. Put Blockwriter in the Applications folder." >&2
 exit 1

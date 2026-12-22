@@ -31,7 +31,7 @@ test: gen
 # Fast loop for the pure model only.
 core-test:
 	cd Packages/WritingCore && swift test
-	cd Packages/ClaudeLink && swift test
+	cd Packages/AILink && swift test
 
 run: build
 	@pkill -x Blockwriter && sleep 1 || true

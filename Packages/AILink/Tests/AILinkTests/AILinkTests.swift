@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ClaudeLink
+@testable import AILink
 
 @Suite("MCP protocol")
 struct MCPServerTests {

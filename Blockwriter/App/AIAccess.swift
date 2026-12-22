@@ -1,15 +1,15 @@
 import AppKit
-import ClaudeLink
+import AILink
 import Observation
 import OSLog
 import WritingCore
 
-/// Lets Claude Desktop read the open documents (SPEC §11, Claude access). Off by default
-/// (`Preferences.allowsClaudeAccess`). While on, listens on a socket in the app's container for
-/// the helper `blockwriter-mcp`, which Claude Desktop starts; nothing listens while off.
+/// Lets AI apps on this Mac read the open documents (SPEC §11, AI access). Off by default
+/// (`Preferences.allowsAIAccess`). While on, listens on a socket in the app's container for
+/// the helper `blockwriter-mcp`, which the AI app starts; nothing listens while off.
 @Observable
-final class ClaudeAccess {
-    static let shared = ClaudeAccess()
+final class AIAccess {
+    static let shared = AIAccess()
 
     enum Status: Equatable {
         case off, on
@@ -29,12 +29,12 @@ final class ClaudeAccess {
         }
         guard listener == nil else { return }
         do {
-            listener = try LinkListener(path: path) { call in await ClaudeAccess.answer(call) }
+            listener = try LinkListener(path: path) { call in await AIAccess.answer(call) }
             status = .on
         } catch {
-            Logger(subsystem: "com.emildrahos.blockwriter", category: "claude").error("listening failed: \(String(describing: error), privacy: .public)")
+            Logger(subsystem: "com.emildrahos.blockwriter", category: "ai-access").error("listening failed: \(String(describing: error), privacy: .public)")
             status = .failed(error == .inUse ? "Another copy of Blockwriter is already connected. Quit it, then turn this off and on again."
-                                             : "Blockwriter couldn't start listening for Claude. Turn this off and on again.")
+                                             : "Blockwriter couldn't start listening for AI apps. Turn this off and on again.")
         }
     }
 
@@ -74,8 +74,8 @@ final class ClaudeAccess {
     static func answer(_ call: ToolCall) -> ToolReply { shared.answer(call) }
 
     private func answer(_ call: ToolCall) -> ToolReply {
-        guard Preferences.shared.allowsClaudeAccess else {
-            return ToolReply("Claude access is turned off in Blockwriter's settings.", isError: true)
+        guard Preferences.shared.allowsAIAccess else {
+            return ToolReply("AI access is turned off in Blockwriter's settings.", isError: true)
         }
         let documents = openDocuments
         guard !documents.isEmpty else { return ToolReply("No document is open in Blockwriter. Ask the user to open one.", isError: true) }
@@ -115,7 +115,27 @@ final class ClaudeAccess {
         }
     }
 
-    // MARK: Claude Desktop
+    // MARK: Connecting
+
+    static var helper: URL { Bundle.main.bundleURL.appending(path: "Contents/Helpers/blockwriter-mcp") }
+
+    /// The server entry in the form most MCP apps use in their configuration.
+    static func setup(helper: URL = AIAccess.helper) -> String {
+        """
+        {
+          "mcpServers": {
+            "blockwriter": {
+              "command": "\(helper.path(percentEncoded: false))"
+            }
+          }
+        }
+        """
+    }
+
+    static func copySetup() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(setup(), forType: .string)
+    }
 
     private static let claudeBundleID = "com.anthropic.claudefordesktop"
     static var claudeApp: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: claudeBundleID) }

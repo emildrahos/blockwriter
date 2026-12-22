@@ -30,7 +30,7 @@ public struct ToolReply: Codable, Sendable, Equatable {
     }
 }
 
-/// The tools offered to Claude. Read-only for now (SPEC §11, Claude access).
+/// The tools offered to Claude. Read-only for now (SPEC §11, AI access).
 public enum Tools {
     public static let listDocuments = "list_documents"
     public static let readDocument = "read_document"

@@ -215,11 +215,12 @@ final class Preferences {
         didSet { Self.defaults.set(showsShortcutHints, forKey: "showsShortcutHints") }
     }
 
-    /// Settings ▸ Claude: Claude Desktop may read the open documents. Off unless the user turns it on.
-    var allowsClaudeAccess: Bool {
+    /// Settings ▸ AI Access: connected AI apps may read the open documents. Off unless the user
+    /// turns it on. (Stored under its first name, so the choice survives the rename.)
+    var allowsAIAccess: Bool {
         didSet {
-            Self.defaults.set(allowsClaudeAccess, forKey: "allowsClaudeAccess")
-            ClaudeAccess.shared.update(allowed: allowsClaudeAccess)
+            Self.defaults.set(allowsAIAccess, forKey: "allowsClaudeAccess")
+            AIAccess.shared.update(allowed: allowsAIAccess)
         }
     }
 
@@ -250,7 +251,7 @@ final class Preferences {
         lineSpacing = LineSpacing(rawValue: defaults.string(forKey: "lineSpacing") ?? "") ?? .normal
         blockWidth = BlockWidth(rawValue: defaults.string(forKey: "blockWidth") ?? "") ?? .medium
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
-        allowsClaudeAccess = defaults.bool(forKey: "allowsClaudeAccess")
+        allowsAIAccess = defaults.bool(forKey: "allowsClaudeAccess")
         showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
         showsShortcutHints = defaults.object(forKey: "showsShortcutHints") as? Bool ?? true
         referenceDisplay = ReferenceDisplay(rawValue: defaults.string(forKey: "referenceDisplay") ?? "") ?? .whileEditing

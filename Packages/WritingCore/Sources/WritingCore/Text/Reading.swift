@@ -1,6 +1,6 @@
 import Foundation
 
-/// The document as text for an AI model (SPEC §11, Claude access): every block with a short id
+/// The document as text for an AI model (SPEC §11, AI access): every block with a short id
 /// and its current version. Margin notes and the Trash are private and never included.
 extension WritingDocument {
     public enum ReadingError: Error, Equatable {

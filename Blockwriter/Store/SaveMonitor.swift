@@ -49,8 +49,8 @@ final class SaveMonitor {
         tick(now: Date())
     }
 
-    func registerForClaude(_ document: NSDocument) {
-        if let store { ClaudeAccess.shared.register(store, document: document) }
+    func registerForAI(_ document: NSDocument) {
+        if let store { AIAccess.shared.register(store, document: document) }
     }
 
     func stop() {
@@ -134,7 +134,7 @@ struct SaveMonitorView: NSViewRepresentable {
                 guard let self, let window else { return }
                 let document = window.windowController?.document as? NSDocument
                 self.monitor.start(document: document)
-                if let document { self.monitor.registerForClaude(document) }
+                if let document { self.monitor.registerForAI(document) }
             }
         }
     }

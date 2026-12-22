@@ -24,11 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Light, dark or system (Settings ▸ Appearance; SPEC §11).
         Preferences.shared.applyAppearance()
-        ClaudeAccess.shared.update(allowed: Preferences.shared.allowsClaudeAccess)
+        AIAccess.shared.update(allowed: Preferences.shared.allowsAIAccess)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        ClaudeAccess.shared.update(allowed: false)              // removes the socket
+        AIAccess.shared.update(allowed: false)              // removes the socket
     }
 }
 

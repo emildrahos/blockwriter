@@ -28,9 +28,9 @@ struct FooterView: View {
                 }
                 Spacer(minLength: 12)
                 let save = FooterText.save(store.saveStatus, now: context.date)
-                if ClaudeAccess.shared.status == .on {
-                    Text(FooterText.claudeAccess)
-                        .help("Claude can read the open documents. Turn this off in Settings ▸ Claude.")
+                if AIAccess.shared.status == .on {
+                    Text(FooterText.aiAccess)
+                        .help("Connected AI apps can read the open documents. Turn this off in Settings ▸ AI Access.")
                         .fixedSize()
                     if save != nil || !Preferences.shared.showsShortcutHints { Text(" · ") }
                 }
@@ -65,8 +65,8 @@ struct FooterView: View {
 enum FooterText {
     /// Shown while the shortcuts panel is hidden: how to get it back.
     static let showShortcuts = "Shortcuts ⇧⌘K"
-    /// Shown while Claude can read the open documents.
-    static let claudeAccess = "Claude can read"
+    /// Shown while AI apps can read the open documents.
+    static let aiAccess = "AI can read"
 
     static func plural(_ n: Int, _ one: String, _ many: String) -> String {
         "\(n.formatted()) \(n == 1 ? one : many)"

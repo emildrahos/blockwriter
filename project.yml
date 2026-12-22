@@ -25,8 +25,8 @@ settings:
 packages:
   WritingCore:
     path: Packages/WritingCore
-  ClaudeLink:
-    path: Packages/ClaudeLink
+  AILink:
+    path: Packages/AILink
 
 targets:
   Blockwriter:
@@ -41,7 +41,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: WritingCore
-      - package: ClaudeLink
+      - package: AILink
       # The MCP helper for Claude Desktop, inside the app: Contents/Helpers (SPEC §11).
       - target: blockwriter-mcp
         embed: true
@@ -124,7 +124,7 @@ targets:
     sources:
       - path: BlockwriterMCP
       # Compiled in, not linked: the helper must be a single file that runs on its own.
-      - path: Packages/ClaudeLink/Sources/ClaudeLink
+      - path: Packages/AILink/Sources/AILink
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.emildrahos.blockwriter.mcp
@@ -140,7 +140,7 @@ targets:
     dependencies:
       - target: Blockwriter
       - package: WritingCore
-      - package: ClaudeLink
+      - package: AILink
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.emildrahos.blockwriter.tests
@@ -162,4 +162,4 @@ schemes:
       targets:
         - BlockwriterTests
         - package: WritingCore/WritingCoreTests
-        - package: ClaudeLink/ClaudeLinkTests
+        - package: AILink/AILinkTests
