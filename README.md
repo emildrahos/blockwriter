@@ -161,3 +161,7 @@ More detail:
 ## Built with Claude
 
 This app was built using [Claude](https://claude.com/claude-code), Anthropic's AI model: the code, tests and documentation were written by Claude, directed and tried out by a human.
+
+## License
+
+[MIT](LICENSE): free to use, change and share, as long as the copyright notice stays.
