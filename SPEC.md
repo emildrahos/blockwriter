@@ -568,6 +568,14 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Show only one chapter** (⌥⌘F, View menu; the eye button beside a heading and on its outline row): the canvas shows just that chapter, without the shelf. Window state, not saved, no undo step; read mode, export and statistics still cover the whole document. ⌥⌘F again, the filled eye, or "Show Whole Document" below the last block brings everything back at the same place. Navigation, moving and canvas drops stay inside the chapter. Going to a block elsewhere (outline, find, undo) shows that block's chapter instead, or the whole document if it has none. Deleting the heading ends it.
 - **File format 2** adds the optional `kind`. Documents without chapters are still written as format 1, so older app versions can edit them; ones with chapters open read-only there.
 
+### Claude access (2026-12-22, user request)
+
+- **Settings ▸ Claude ▸ "Let Claude read open documents"**, off by default. While on, Claude Desktop can read the documents open in Blockwriter, and the footer says "Claude can read". Read-only for now; changes by Claude are planned (BACKLOG).
+- **What Claude gets:** the list of open documents; a document's chapters and blocks with their current text, unsaved changes included, in parts of about 50,000 characters; all versions of a block; parked blocks only when asked for. Never the private notes or the Trash.
+- **How:** an MCP server. Claude Desktop starts the helper `Blockwriter.app/Contents/Helpers/blockwriter-mcp`, which passes requests to the running app over a Unix socket in the app's sandbox container (only the same macOS user can connect). The app keeps having no network access. Nothing listens while the setting is off.
+- **Connecting:** "Add to Claude Desktop…" opens the bundled extension `Blockwriter.mcpb`. It only holds a script that finds Blockwriter and starts the helper inside it, so app updates need no new extension. Blockwriter should be in the Applications folder.
+- No third-party libraries: the small part of MCP needed is written by hand and speaks the 2026-07-28 protocol and the older ones with a handshake.
+
 ### Window size (2026-12-22, user request)
 
 - New and opened documents use the size of the last used document window (remembered when a window is resized by hand or closed, not in full screen); 1140 × 760 the first time. Before, windows opened at the minimum size (620 × 420).

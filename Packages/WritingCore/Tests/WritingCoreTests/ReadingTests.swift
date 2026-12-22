@@ -1,0 +1,55 @@
+import Foundation
+import Testing
+@testable import WritingCore
+
+@Suite("Reading for Claude")
+struct ReadingTests {
+    let clock = ManualClock()
+
+    func document() -> WritingDocument {
+        var doc = WritingDocument.imported(text: "## One\n\nfirst\n\nsecond", clock: clock)
+        doc.parked = [Block.withText("set aside", at: clock.now(), origin: nil)]
+        doc.blocks[1].note = "private note"
+        return doc
+    }
+
+    @Test func blocksComeInOrderWithTheirIDs() throws {
+        let doc = document()
+        let text = try doc.reading()
+        let id = doc.shortID(doc.blocks[1].id)
+        #expect(id.count == 8)
+        #expect(text.hasPrefix("<chapter id=\"\(doc.shortID(doc.blocks[0].id))\">One</chapter>\n<block id=\"\(id)\" version=\"1\" versions=\"1\">\nfirst\n</block>"))
+        #expect(!text.contains("private note") && !text.contains("set aside") && text.contains("1 parked block not shown"))
+        #expect(try doc.reading(includeParked: true).contains("parked=\"true\">\nset aside"))
+        #expect(doc.block(shortID: id.uppercased())?.id == doc.blocks[1].id)
+    }
+
+    @Test func longDocumentsComeInPartsWithoutGaps() throws {
+        var doc = document()
+        doc.blocks = (0..<50).map { Block.withText("text \($0) " + String(repeating: "x", count: 100), at: clock.now(), origin: nil) }
+        doc.parked = []
+        var start: String?
+        var seen = "", parts = 0
+        repeat {
+            let part = try doc.reading(startAt: start, partLength: 1000)
+            seen += part
+            parts += 1
+            start = part.firstMatch(of: /start_at "([0-9a-f-]+)"/).map { String($0.1) }
+        } while start != nil && parts < 100
+        #expect(parts > 5)
+        for n in 0..<50 { #expect(seen.components(separatedBy: "text \(n) ").count == 2) }
+        // A single block longer than a part still comes whole.
+        #expect(try doc.reading(partLength: 10).contains("text 0 "))
+    }
+
+    @Test func versionsOfABlock() throws {
+        var doc = document()
+        let id = doc.blocks[1].id
+        _ = doc.newVersion(blockID: id, creation: .duplicate, clock: clock)
+        doc.setCurrentText("rewritten", blockID: id, clock: clock)
+        let text = try doc.readingVersions(of: doc.shortID(id))
+        #expect(text == "<version number=\"1\">\nfirst\n</version>\n<version number=\"2\" current=\"true\">\nrewritten\n</version>")
+        #expect(throws: WritingDocument.ReadingError.unknownBlock("nope")) { try doc.readingVersions(of: "nope") }
+        #expect(throws: WritingDocument.ReadingError.unknownBlock("nope")) { try doc.reading(startAt: "nope") }
+    }
+}

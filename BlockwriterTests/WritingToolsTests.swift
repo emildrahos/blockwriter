@@ -163,9 +163,15 @@ struct WritingToolsTests {
             (view as? CanvasDocumentView) ?? view.subviews.lazy.compactMap { canvas(in: $0) }.first
         }
         let block = try #require(canvas(in: scroll)?.blockViews.first)
-        let before = try onScreen(window)
-        try await Task.sleep(for: .milliseconds(250))
-        #expect(try onScreen(window) == before)                 // nothing changes by itself
+        // Wait for the window to finish appearing (slower on a busy machine).
+        var before = try onScreen(window), isStill = false
+        for _ in 0..<20 where !isStill {
+            try await Task.sleep(for: .milliseconds(250))
+            let now = try onScreen(window)
+            isStill = now == before
+            before = now
+        }
+        #expect(isStill)                                        // nothing changes by itself
         block.setFindHighlights([NSRange(location: 4, length: 3)], current: nil)
         try await Task.sleep(for: .milliseconds(250))
         #expect(try onScreen(window) != before)

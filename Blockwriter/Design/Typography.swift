@@ -215,6 +215,14 @@ final class Preferences {
         didSet { Self.defaults.set(showsShortcutHints, forKey: "showsShortcutHints") }
     }
 
+    /// Settings ▸ Claude: Claude Desktop may read the open documents. Off unless the user turns it on.
+    var allowsClaudeAccess: Bool {
+        didSet {
+            Self.defaults.set(allowsClaudeAccess, forKey: "allowsClaudeAccess")
+            ClaudeAccess.shared.update(allowed: allowsClaudeAccess)
+        }
+    }
+
     /// Content size of the last used document window; new windows open with it (SPEC §11).
     var windowSize: CGSize {
         didSet {
@@ -242,6 +250,7 @@ final class Preferences {
         lineSpacing = LineSpacing(rawValue: defaults.string(forKey: "lineSpacing") ?? "") ?? .normal
         blockWidth = BlockWidth(rawValue: defaults.string(forKey: "blockWidth") ?? "") ?? .medium
         typewriterScrolling = defaults.bool(forKey: "typewriterScrolling")
+        allowsClaudeAccess = defaults.bool(forKey: "allowsClaudeAccess")
         showsMarkdownMarkers = defaults.bool(forKey: "showsMarkdownMarkers")
         showsShortcutHints = defaults.object(forKey: "showsShortcutHints") as? Bool ?? true
         referenceDisplay = ReferenceDisplay(rawValue: defaults.string(forKey: "referenceDisplay") ?? "") ?? .whileEditing

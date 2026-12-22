@@ -6,12 +6,10 @@ Ideas and planned work beyond v1. **SPEC.md** describes what the app does and re
 
 ## Next
 
-- **Claude access (MCP server):** work on open documents from Claude Desktop, e.g. add Czech diacritics to a text typed without them, or ask for feedback on the whole document. Off by default, turned on in Settings, with a small sign while it's on.
-  - *Claude can:* read the whole document; add a new version to one or many blocks, marked as AI, with the original as its reference; add new blocks, also marked. It can't delete, overwrite or move anything.
-  - *Rules:* one undo step per batch; a change is refused if the block was edited after Claude read it; a diacritics-only check warns when anything else changed; AI text doesn't count as writing time; no third-party libraries.
-  - *Connection:* Claude Desktop starts a small helper (stdio, installed as a desktop extension) that talks to the app over a Unix socket in the app's sandbox container. Tested 2026-12-22 with throwaway programs signed like the app: works without new entitlements or permission prompts, about 25 ms, helper about 55 KB. Not yet tried from Claude Desktop itself. Socket paths are limited to about 100 bytes (ours: about 80), so allow for long user names.
-  - *Steps:* 1. read-only, tried from Claude Desktop; 2. AI versions; 3. new blocks; 4. stepping through AI versions to keep or reject them.
-  - *Then update the README:* it says the writing stays on the Mac; what Claude reads is sent to Anthropic.
+- **Claude access, changes:** build on the read-only version (SPEC §11, Claude access) so Claude can, for example, add Czech diacritics to a text typed without them.
+  - *Claude can:* add a new version to one or many blocks, marked as AI, with the original as its reference; add new blocks, also marked. It can't delete, overwrite or move anything.
+  - *Rules:* one undo step per batch; a change is refused if the block was edited after Claude read it; a diacritics-only check warns when anything else changed; AI text doesn't count as writing time; no third-party libraries. A separate setting from reading.
+  - *Steps:* 1. AI versions; 2. new blocks; 3. stepping through AI versions to keep or reject them.
 
 ## Later
 
@@ -47,6 +45,7 @@ Nothing yet.
 
 ## Done
 
+- **Claude can read open documents** from Claude Desktop, off by default (2026-12-22; SPEC §11).
 - **Missing icon after an update** (2026-12-22): built apps kept an old folder date, so macOS showed a wrong cached icon.
 - **New app icon**: a pencil made of three blocks, in moss and paper colours (2026-12-22; SPEC §11).
 - **Opening a document** starts at the top with nothing selected (2026-12-22; SPEC §11).

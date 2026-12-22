@@ -49,6 +49,10 @@ final class SaveMonitor {
         tick(now: Date())
     }
 
+    func registerForClaude(_ document: NSDocument) {
+        if let store { ClaudeAccess.shared.register(store, document: document) }
+    }
+
     func stop() {
         timer?.invalidate()
         timer = nil
@@ -128,7 +132,9 @@ struct SaveMonitorView: NSViewRepresentable {
             // The document controller is attached just after the content.
             DispatchQueue.main.async { [weak self, weak window] in
                 guard let self, let window else { return }
-                self.monitor.start(document: window.windowController?.document as? NSDocument)
+                let document = window.windowController?.document as? NSDocument
+                self.monitor.start(document: document)
+                if let document { self.monitor.registerForClaude(document) }
             }
         }
     }

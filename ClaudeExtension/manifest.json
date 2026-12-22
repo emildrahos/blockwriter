@@ -1,0 +1,26 @@
+{
+  "manifest_version": "0.3",
+  "name": "blockwriter",
+  "display_name": "Blockwriter",
+  "version": "1.0.0",
+  "description": "Lets Claude read the documents open in Blockwriter.",
+  "long_description": "Ask Claude about the text you're writing: feedback on a whole document, questions about a chapter, comparing versions of a block. Read-only. Works while Blockwriter is open and Claude access is turned on in its settings (Settings ▸ Claude).",
+  "author": { "name": "Emil Drahos" },
+  "homepage": "https://github.com/emildrahos/blockwriter",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/start.sh",
+    "mcp_config": {
+      "command": "/bin/sh",
+      "args": ["${__dirname}/server/start.sh"],
+      "env": {}
+    }
+  },
+  "tools": [
+    { "name": "list_documents", "description": "Lists the documents open in Blockwriter" },
+    { "name": "read_document", "description": "Reads an open document" },
+    { "name": "read_block", "description": "Reads every version of one block" }
+  ],
+  "compatibility": { "platforms": ["darwin"] }
+}

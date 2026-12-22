@@ -8,6 +8,7 @@ struct SettingsView: View {
             Tab("Text", systemImage: "textformat") { TextSettingsView() }
             Tab("Appearance", systemImage: "paintpalette") { AppearanceSettingsView() }
             Tab("Editor", systemImage: "square.and.pencil") { EditorSettingsView() }
+            Tab("Claude", systemImage: "bubble.left.and.text.bubble.right") { ClaudeSettingsView() }
         }
         .frame(width: 520)
     }
@@ -237,4 +238,44 @@ private struct ThemeCard: View {
     }
 
     private func hex(_ value: UInt32) -> Color { Color(nsColor: NSColor(hex: value)) }
+}
+
+/// Letting Claude Desktop read the open documents (SPEC §11, Claude access).
+struct ClaudeSettingsView: View {
+    @Bindable private var prefs = Preferences.shared
+    private let access = ClaudeAccess.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $prefs.allowsClaudeAccess) {
+                    Text("Let Claude read open documents")
+                    Text("Claude can read the text and all versions of the blocks, but not change anything. Your private notes and the Trash are left out.")
+                }
+                if case .failed(let reason) = access.status {
+                    Label(reason, systemImage: "exclamationmark.triangle")
+                }
+                LabeledContent {
+                    Button("Add to Claude Desktop…") { ClaudeAccess.addToClaudeDesktop() }
+                        .disabled(ClaudeAccess.claudeApp == nil)
+                } label: {
+                    Text("Connection")
+                    Text(connectionNote)
+                }
+            } footer: {
+                Text("What Claude reads is sent to Anthropic, like anything you type into Claude. Nothing is sent unless you ask Claude about your documents.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var connectionNote: String {
+        if ClaudeAccess.claudeApp == nil { return "Install the Claude desktop app first." }
+        if !ClaudeAccess.isInApplications() { return "Move Blockwriter to the Applications folder first, or Claude may not find it." }
+        return "Needed once. Claude asks you to install the Blockwriter extension."
+    }
 }

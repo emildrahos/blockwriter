@@ -1,0 +1,134 @@
+import AppKit
+import ClaudeLink
+import Observation
+import OSLog
+import WritingCore
+
+/// Lets Claude Desktop read the open documents (SPEC §11, Claude access). Off by default
+/// (`Preferences.allowsClaudeAccess`). While on, listens on a socket in the app's container for
+/// the helper `blockwriter-mcp`, which Claude Desktop starts; nothing listens while off.
+@Observable
+final class ClaudeAccess {
+    static let shared = ClaudeAccess()
+
+    enum Status: Equatable {
+        case off, on
+        case failed(String)
+    }
+
+    private(set) var status: Status = .off
+    @ObservationIgnored private var listener: LinkListener?
+
+    /// Starts or stops listening to match the setting.
+    func update(allowed: Bool, path: String = NSHomeDirectory() + "/" + LinkSocket.fileName) {
+        guard allowed else {
+            listener?.stop()
+            listener = nil
+            status = .off
+            return
+        }
+        guard listener == nil else { return }
+        do {
+            listener = try LinkListener(path: path) { call in await ClaudeAccess.answer(call) }
+            status = .on
+        } catch {
+            Logger(subsystem: "com.emildrahos.blockwriter", category: "claude").error("listening failed: \(String(describing: error), privacy: .public)")
+            status = .failed(error == .inUse ? "Another copy of Blockwriter is already connected. Quit it, then turn this off and on again."
+                                             : "Blockwriter couldn't start listening for Claude. Turn this off and on again.")
+        }
+    }
+
+    // MARK: Open documents
+
+    private struct Entry {
+        var id: String
+        weak var store: DocumentStore?
+        weak var document: NSDocument?
+    }
+
+    @ObservationIgnored private var entries: [Entry] = []
+    @ObservationIgnored private var lastID = 0
+
+    /// Called for each document window. Ids are short and only valid while the document is open.
+    func register(_ store: DocumentStore, document: NSDocument) {
+        entries.removeAll { $0.store == nil || $0.document == nil || $0.store === store }
+        lastID += 1
+        entries.append(Entry(id: String(lastID), store: store, document: document))
+    }
+
+    /// Open documents, frontmost first.
+    private var openDocuments: [(id: String, store: DocumentStore)] {
+        let open = NSDocumentController.shared.documents
+        let front = NSApp.orderedDocuments
+        func rank(_ document: NSDocument) -> Int { front.firstIndex { $0 === document } ?? front.count }
+        return entries.compactMap { entry -> (id: String, store: DocumentStore, rank: Int)? in
+            guard let store = entry.store, let document = entry.document, open.contains(where: { $0 === document }) else { return nil }
+            return (entry.id, store, rank(document))
+        }
+        .sorted { $0.rank < $1.rank }
+        .map { ($0.id, $0.store) }
+    }
+
+    // MARK: Answers
+
+    static func answer(_ call: ToolCall) -> ToolReply { shared.answer(call) }
+
+    private func answer(_ call: ToolCall) -> ToolReply {
+        guard Preferences.shared.allowsClaudeAccess else {
+            return ToolReply("Claude access is turned off in Blockwriter's settings.", isError: true)
+        }
+        let documents = openDocuments
+        guard !documents.isEmpty else { return ToolReply("No document is open in Blockwriter. Ask the user to open one.", isError: true) }
+        let list = documents.map { id, store in
+            let stats = store.statistics
+            return "<document id=\"\(id)\" title=\"\(store.title)\" blocks=\"\(stats.blocks)\" chapters=\"\(stats.chapters)\" words=\"\(stats.finalCopy.words)\"/>"
+        }.joined(separator: "\n")
+        if call.tool == Tools.listDocuments { return ToolReply(list) }
+
+        let store: DocumentStore
+        if let wanted = call.document {
+            guard let found = documents.first(where: { $0.id == wanted }) else {
+                return ToolReply("There is no open document with id \"\(wanted)\". Open documents:\n\(list)", isError: true)
+            }
+            store = found.store
+        } else {
+            guard documents.count == 1 else {
+                return ToolReply("Several documents are open. Say which one with \"document\":\n\(list)", isError: true)
+            }
+            store = documents[0].store
+        }
+        do throws(WritingDocument.ReadingError) {
+            switch call.tool {
+            case Tools.readDocument:
+                return ToolReply("Title: \(store.title)\n" + (try store.document.reading(startAt: call.startAt, includeParked: call.includeParked ?? false)))
+            case Tools.readBlock:
+                guard let block = call.block else { return ToolReply("\"block\" is missing.", isError: true) }
+                return ToolReply(try store.document.readingVersions(of: block))
+            default:
+                return ToolReply("This version of Blockwriter doesn't know the tool \"\(call.tool)\".", isError: true)
+            }
+        } catch {
+            switch error {
+            case .unknownBlock(let id):
+                return ToolReply("There is no block with id \"\(id)\". It may have been removed: read the document again.", isError: true)
+            }
+        }
+    }
+
+    // MARK: Claude Desktop
+
+    private static let claudeBundleID = "com.anthropic.claudefordesktop"
+    static var claudeApp: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: claudeBundleID) }
+    static var bundledExtension: URL? { Bundle.main.url(forResource: "Blockwriter", withExtension: "mcpb") }
+
+    /// The extension looks for the app in Applications; from elsewhere it may not be found.
+    static func isInApplications(_ app: URL = Bundle.main.bundleURL) -> Bool {
+        app.deletingLastPathComponent().lastPathComponent == "Applications"
+    }
+
+    /// Hands the bundled extension to Claude Desktop, which asks the user to install it.
+    static func addToClaudeDesktop() {
+        guard let file = bundledExtension, let claude = claudeApp else { return }
+        NSWorkspace.shared.open([file], withApplicationAt: claude, configuration: NSWorkspace.OpenConfiguration())
+    }
+}

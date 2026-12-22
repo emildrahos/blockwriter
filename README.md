@@ -12,7 +12,7 @@ A calm, native Mac writing app for people who think in pieces.
 
 You write in **blocks**, one thought each. Move them around until the order feels right, and rewrite any of them as often as you like: every **version** is kept. The finished text is simply the version showing in each block, read from top to bottom.
 
-**Small and native:** about 5 MB installed (a 2.6 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac.
+**Small and native:** about 5 MB installed (a 2.6 MB download). It's written in Swift with Apple's own SwiftUI and AppKit: no Electron, no web views, no third-party libraries. It runs in the macOS sandbox without network access, so your writing stays on your Mac unless you let Claude read it (off by default, see below).
 
 ## Features
 
@@ -38,6 +38,11 @@ You write in **blocks**, one thought each. Move them around until the order feel
 - Bold and italic are plain Markdown; documents are readable JSON inside
 - Imports and exports Markdown and plain text
 - Word counts and writing time, stored only in the document
+
+**Claude, if you want it**
+- Ask Claude Desktop about the document you have open: feedback on the whole text, a question about a chapter, a comparison of two versions
+- Claude can only read, and never sees your private notes or the Trash
+- Off by default. Turn it on in Settings ▸ Claude, then click *Add to Claude Desktop…* once. What Claude reads is sent to Anthropic
 
 ## Requirements
 
@@ -92,7 +97,7 @@ Press **⇧⌘K** in the app to show or hide a small panel with the shortcuts av
 make build      # generate the Xcode project and build
 make run        # build and open the app
 make test       # all tests
-make core-test  # only the model tests (fast)
+make core-test  # only the package tests (fast)
 make release    # optimised, zipped build in build/
 ```
 
@@ -109,6 +114,7 @@ How the code is organised:
 | | |
 |---|---|
 | `Packages/WritingCore` | The model: documents, blocks, versions and every operation on them, with no UI code |
+| `Packages/ClaudeLink`, `BlockwriterMCP`, `ClaudeExtension` | The connection to Claude Desktop: an MCP server in a small helper program |
 | `Blockwriter/Store` | Connects the model to the app: undo and saving |
 | `Blockwriter/Canvas` | The writing page (AppKit, TextKit 2) |
 | `Blockwriter/Views` | Sidebar, inspector, footer and settings (SwiftUI) |

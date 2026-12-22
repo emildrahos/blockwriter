@@ -25,6 +25,8 @@ settings:
 packages:
   WritingCore:
     path: Packages/WritingCore
+  ClaudeLink:
+    path: Packages/ClaudeLink
 
 targets:
   Blockwriter:
@@ -39,6 +41,27 @@ targets:
         buildPhase: resources
     dependencies:
       - package: WritingCore
+      - package: ClaudeLink
+      # The MCP helper for Claude Desktop, inside the app: Contents/Helpers (SPEC §11).
+      - target: blockwriter-mcp
+        embed: true
+        link: false
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+    postCompileScripts:
+      # The Claude Desktop extension (a zip) that starts the helper.
+      - name: Pack the Claude extension
+        script: |
+          cd "$SRCROOT/ClaudeExtension" && rm -f "$SCRIPT_OUTPUT_FILE_0"
+          /usr/bin/zip -X -q "$SCRIPT_OUTPUT_FILE_0" manifest.json icon.png server/start.sh
+        inputFiles:
+          - $(SRCROOT)/ClaudeExtension/manifest.json
+          - $(SRCROOT)/ClaudeExtension/icon.png
+          - $(SRCROOT)/ClaudeExtension/server/start.sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Blockwriter.mcpb
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.emildrahos.blockwriter
@@ -89,6 +112,20 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.files.user-selected.read-write: true
 
+  blockwriter-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: BlockwriterMCP
+      # Compiled in, not linked: the helper must be a single file that runs on its own.
+      - path: Packages/ClaudeLink/Sources/ClaudeLink
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emildrahos.blockwriter.mcp
+        PRODUCT_NAME: blockwriter-mcp
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+
   BlockwriterTests:
     type: bundle.unit-test
     platform: macOS
@@ -97,6 +134,7 @@ targets:
     dependencies:
       - target: Blockwriter
       - package: WritingCore
+      - package: ClaudeLink
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.emildrahos.blockwriter.tests
@@ -118,3 +156,4 @@ schemes:
       targets:
         - BlockwriterTests
         - package: WritingCore/WritingCoreTests
+        - package: ClaudeLink/ClaudeLinkTests
