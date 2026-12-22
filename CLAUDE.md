@@ -2,6 +2,7 @@
 
 Native macOS writing app (SwiftUI + AppKit, macOS 27+, Swift 6 strict concurrency).
 **SPEC.md is the source of truth.** §11 records every agreed decision and deviation; add new ones there.
+**BACKLOG.md holds everything not built yet.** Keep it updated: add ideas as they come up, and move items to Done (with the date) in the same commit that ships them.
 
 ## Commands
 

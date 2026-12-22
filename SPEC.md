@@ -404,17 +404,7 @@ All actions must also be in the menu bar (Block, Version and View menus) so the 
 
 ## 9. Out of scope for v1 (later)
 
-- Visual diff between versions
-- Words written today / daily stats view (the data is already collected in `dailyLog`)
-- Word-count goal per document
-- Search inside non-current versions
-- Spell check (with per-block or per-document language)
-- Typographic quotes per language (Czech „…“ vs English "…")
-- Named labels, tags, block status
-- PDF / DOCX / RTF export
-- A library view across documents
-- iCloud sync, iPad/iPhone apps
-- Dark mode (deliberately not planned)
+Moved to [BACKLOG.md](BACKLOG.md), which is kept up to date with everything planned or considered beyond v1.
 
 ---
 
