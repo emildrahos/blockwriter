@@ -44,6 +44,7 @@ Nothing yet.
 
 ## Done
 
+- **Backspace deletes the selected block** (2026-12-22), replacing ⇧⌘⌫.
 - **Duplicate block** with ⌘D (2026-12-22): the current text as a fresh v1 (SPEC §11, Shortcuts).
 - **Block width Extra Wide** (2026-12-22): a step of ~100 characters between Wide and Full.
 - **Fixes from testing 1.0** (2026-12-22), decisions in SPEC §11:

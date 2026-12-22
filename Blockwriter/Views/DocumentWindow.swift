@@ -139,7 +139,7 @@ struct DocumentWindow: View {
             .help("Merge with Next Block (⇧⌘J)")
             .disabled(!hasFocus || !store.canMergeWithNext)
             Button { store.trashFocusedBlock() } label: { Label("Move to Trash", systemImage: "trash") }
-                .help("Move Block to Trash (⇧⌘⌫)")
+                .help("Move Block to Trash (⌫ when the block is selected)")
                 .disabled(!hasFocus)
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)

@@ -174,8 +174,9 @@ struct WritingCommands: Commands {
 
             Divider()
 
+            // Backspace on a selected block; handled by the canvas (`keyDown`), because as a
+            // menu shortcut it would take the key away from text fields.
             Button("Move to Trash") { store?.trashFocusedBlock() }
-                .keyboardShortcut(.delete, modifiers: [.shift, .command])
                 .disabled(!canEditFocused)
             Button("Empty Trash…") { if let store { TrashUI.confirmEmpty(store) } }
                 .disabled(!canEdit || store?.document.trash.isEmpty != false)

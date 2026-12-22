@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import WritingCore
@@ -69,6 +70,43 @@ struct StructuralUndoTests {
         #expect(store.canMergeWithPrevious && !store.canMergeWithNext)
         TestSupport.step(undo) { store.mergeFocusedWithPrevious() }
         #expect(store.texts == ["A\n\nB"])
+    }
+
+    @Test func backspaceTrashesASelectedBlockOncePerPress() async throws {
+        let (store, _) = try await TestSupport.store(["A", "B", "C"], groupsByEvent: true)
+        let scroll = TestSupport.canvas(for: store)
+        func backspace(isRepeat: Bool = false) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                      windowNumber: 0, context: nil, characters: "\u{7F}",
+                                                      charactersIgnoringModifiers: "\u{7F}", isARepeat: isRepeat, keyCode: 51))
+            scroll.canvas.keyDown(with: event)
+        }
+        try backspace()                                        // nothing focused
+        #expect(store.texts == ["A", "B", "C"])
+        store.focusDidChange(to: store.document.blocks[1].id, editing: false)
+        try backspace()
+        #expect(store.texts == ["A", "C"] && store.document.trash.count == 1)
+        let next = try #require(store.focusRequest?.target)
+        #expect(next.blockID == store.document.blocks[1].id && !next.editing)
+        store.focusDidChange(to: next.blockID, editing: false)
+        try backspace(isRepeat: true)                          // key held down
+        #expect(store.texts == ["A", "C"])
+        store.toggleReadMode()
+        try backspace()
+        #expect(store.texts == ["A", "C"])
+    }
+
+    /// While editing, Backspace only deletes text, even in an empty block.
+    @Test func backspaceWhileEditingKeepsTheBlock() async throws {
+        let (store, _) = try await TestSupport.store(["A", "B"], groupsByEvent: true)
+        let scroll = TestSupport.canvas(for: store)
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        let textView = scroll.canvas.blockViews[1].textView
+        window.makeFirstResponder(textView)
+        textView.setSelectedRange(NSRange(location: 1, length: 0))
+        for _ in 0..<2 { textView.doCommand(by: #selector(NSResponder.deleteBackward(_:))) }
+        #expect(store.texts == ["A", ""] && store.document.trash.isEmpty)
     }
 
     @Test func trashAndUndo() async throws {
