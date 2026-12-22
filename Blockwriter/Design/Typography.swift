@@ -215,8 +215,19 @@ final class Preferences {
         didSet { Self.defaults.set(showsShortcutHints, forKey: "showsShortcutHints") }
     }
 
+    /// Content size of the last used document window; new windows open with it (SPEC §11).
+    var windowSize: CGSize {
+        didSet {
+            Self.defaults.set(Double(windowSize.width), forKey: "windowWidth")
+            Self.defaults.set(Double(windowSize.height), forKey: "windowHeight")
+        }
+    }
+
     private init() {
         let defaults = Self.defaults
+        let width = defaults.double(forKey: "windowWidth"), height = defaults.double(forKey: "windowHeight")
+        windowSize = width == 0 || height == 0 ? WindowSizeKeeper.initialSize
+            : CGSize(width: max(width, WindowSizeKeeper.minimumSize.width), height: max(height, WindowSizeKeeper.minimumSize.height))
         typeface = Typeface(rawValue: defaults.string(forKey: "typeface") ?? "") ?? .sans
         if defaults.object(forKey: "customFontFamily") == nil && defaults.object(forKey: "typeface") == nil {
             customFontFamily = Self.defaultFontFamilyIfInstalled                 // never chosen: the default

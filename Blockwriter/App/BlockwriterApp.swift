@@ -13,6 +13,7 @@ struct BlockwriterApp: App {
             // File ▸ Import… hands its document over here (SPEC §5.15).
             DocumentStore(configuration: configuration, document: PendingImport.take())
         })
+        .defaultSize(Preferences.shared.windowSize)
         .commands { WritingCommands() }
 
         Settings { SettingsView() }

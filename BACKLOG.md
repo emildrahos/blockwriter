@@ -42,6 +42,7 @@ Nothing yet.
 
 ## Done
 
+- **Window size** (2026-12-22): documents open in a comfortable window that remembers your last size (SPEC §11).
 - **Shortcuts for a selected block** (2026-12-22): ⌘← / ⌘→ switch versions, ⌘↑ / ⌘↓ move it; the footer says how to show the shortcuts panel while it is hidden (SPEC §11).
 - **Fixes** (2026-12-22): find highlights appear while searching, not only after closing the find bar; the outline no longer keeps a deselected block dark.
 - **Review fixes** (2026-12-22): text typed right after a save is always saved, failed saves are shown, damaged files no longer crash, faster typing in long documents and font changes in huge blocks (SPEC §11).

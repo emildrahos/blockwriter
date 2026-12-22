@@ -567,6 +567,10 @@ These resolve ambiguities in §1–§10 and take precedence over them.
 - **Show only one chapter** (⌥⌘F, View menu; the eye button beside a heading and on its outline row): the canvas shows just that chapter, without the shelf. Window state, not saved, no undo step; read mode, export and statistics still cover the whole document. ⌥⌘F again, the filled eye, or "Show Whole Document" below the last block brings everything back at the same place. Navigation, moving and canvas drops stay inside the chapter. Going to a block elsewhere (outline, find, undo) shows that block's chapter instead, or the whole document if it has none. Deleting the heading ends it.
 - **File format 2** adds the optional `kind`. Documents without chapters are still written as format 1, so older app versions can edit them; ones with chapters open read-only there.
 
+### Window size (2026-12-22, user request)
+
+- New and opened documents use the size of the last used document window (remembered when a window is resized by hand or closed, not in full screen); 1140 × 760 the first time. Before, windows opened at the minimum size (620 × 420).
+
 ### Available shortcuts (2026-12-22, user request)
 - A small floating panel in the bottom right corner of the page, for learning the shortcuts: one per line, only those that do something right now. It follows the state: nothing focused, block selected or being edited, chapter title selected or being edited, find open, read mode, one chapter shown, focus mode, read-only. Shortcuts without effect are left out (e.g. ⌘← → with a single version).
 - ⇧⌘K turns it on and off (also View ▸ Show Available Shortcuts and Settings ▸ Editor); app-wide, remembered, on by default. Its last line says how to hide it; while it is hidden, the footer shows "Shortcuts ⇧⌘K" next to the save status (a click shows the panel too). It floats over the page, so in a narrow window it can cover text; clicks and scrolling go through it. (It replaced a line below the footer, same day.)
