@@ -40,8 +40,10 @@ run: build
 # Release build for another Mac: Apple silicon (macOS 27 is arm64-only), ad-hoc signed,
 # zipped to build/Blockwriter.zip. Not notarized: confirm on first open (see CLAUDE.md).
 RELEASE_APP := $(DERIVED)/Build/Products/Release/Blockwriter.app
+# Stripping removes debug entries, which hold folder paths of the Mac that built it.
 release: gen
-	$(XCB) -quiet -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+	$(XCB) -quiet -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+		DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=debugging build
 	touch $(RELEASE_APP)
 	codesign --verify --deep --strict $(RELEASE_APP)
 	rm -f build/Blockwriter*.zip
