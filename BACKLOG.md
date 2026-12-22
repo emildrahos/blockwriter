@@ -42,7 +42,7 @@ Nothing yet.
 
 ## Done
 
-- **New app icon**: a pencil made of three blocks (2026-12-22; SPEC §11).
+- **New app icon**: a pencil made of three blocks, in moss and paper colours (2026-12-22; SPEC §11).
 - **Opening a document** starts at the top with nothing selected (2026-12-22; SPEC §11).
 - **Window size** (2026-12-22): documents open in a comfortable window that remembers your last size (SPEC §11).
 - **Shortcuts for a selected block** (2026-12-22): ⌘← / ⌘→ switch versions, ⌘↑ / ⌘↓ move it; the footer says how to show the shortcuts panel while it is hidden (SPEC §11).

@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.07059,0.54118,0.38431,1.00000",
-          "srgb:0.04314,0.41961,0.29412,1.00000"
+          "srgb:0.44706,0.56078,0.40000,1.00000",
+          "srgb:0.31373,0.42353,0.28627,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.05882,0.27843,0.20784,1.00000",
-          "srgb:0.02353,0.13333,0.09804,1.00000"
+          "srgb:0.29804,0.38824,0.26275,1.00000",
+          "srgb:0.18824,0.25490,0.16471,1.00000"
         ],
         "orientation": {
           "start": {
@@ -50,7 +50,7 @@
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.37255,0.85098,0.65882,1.00000"
+                "solid": "srgb:0.66275,0.78039,0.60392,1.00000"
               }
             }
           ]
@@ -58,17 +58,41 @@
         {
           "glass": true,
           "image-name": "wood.svg",
-          "name": "wood"
+          "name": "wood",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.95686,0.93333,0.87451,1.00000"
+              }
+            }
+          ]
         },
         {
           "glass": true,
           "image-name": "block.svg",
-          "name": "block"
+          "name": "block",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.93725,0.69020,0.30980,1.00000"
+              }
+            }
+          ]
         },
         {
           "glass": true,
           "image-name": "eraser.svg",
-          "name": "eraser"
+          "name": "eraser",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.85098,0.80392,0.69804,1.00000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
