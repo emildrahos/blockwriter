@@ -1,4 +1,4 @@
-<h1>
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/icon-dark.png">
     <img src="docs/icon.png" width="64" height="64" align="absmiddle" alt="">
@@ -6,7 +6,7 @@
   Blockwriter
 </h1>
 
-A calm, native Mac writing app for people who think in pieces.
+<p align="center"><em>A calm, native Mac writing app for people who write in pieces and rewrite often.</em></p>
 
 ![A short story in Blockwriter: chapters in the outline on the left, and a rewritten block with its previous version below it](docs/hero.png)
 
